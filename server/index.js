@@ -1,7 +1,7 @@
 ﻿const express = require("express");
 const path = require("path");
 
-const { initDb, loadMemory, saveMemory, deleteAllMemories, deleteMemoriesByKeyword, upsertWorkScheduleEntry, getAllWorkSchedule, getCurrentMonthWorkSchedule, getTodayShift, getTomorrowShift, deleteWorkScheduleEntry, upsertCaregiverHoliday, deleteCaregiverHolidayByDate, getCaregiverHolidaysPaged, getCaregiverHolidaysByMonth, getMemoriesPaged, deleteMemoryById, updateMemory, getWorkSchedulePaged, saveChatMessage, getChatHistory, clearChatHistory, deleteOldChatMessages } = require("./db");
+const { initDb, loadMemory, saveMemory, deleteAllMemories, deleteMemoriesByKeyword, upsertWorkScheduleEntry, getAllWorkSchedule, getCurrentMonthWorkSchedule, getTodayShift, getTomorrowShift, deleteWorkScheduleEntry, upsertCaregiverHoliday, deleteCaregiverHolidayByDate, getAllCaregiverHolidays, getCaregiverHolidaysPaged, getCaregiverHolidaysByMonth, getMemoriesPaged, deleteMemoryById, updateMemory, getWorkSchedulePaged, saveChatMessage, getChatHistory, clearChatHistory, deleteOldChatMessages } = require("./db");
 const { replyText, pushText } = require("./lineApi");
 const { createMorningSummary, createArayaResponse, createDailyRoutineGuide } = require("./ai");
 const getShiftCategory = require("../shared/shiftCategory");
@@ -484,9 +484,11 @@ app.post('/api/chat', async (req, res) => {
     const memoryText = memories.map(x => `- ${x.content}`).join("\n");
     const scheduleResult = await getAllWorkSchedule();
     const scheduleText = scheduleResult.map(x => `${toDateKey(x.work_date)} : ${x.shift}`).join("\n");
+    const caregiverHolidayResult = await getAllCaregiverHolidays();
+    const caregiverHolidayText = caregiverHolidayResult.map(x => `${toDateKey(x.holiday_date)} : ${x.description}`).join("\n");
     const history = await getChatHistory(sessionId, 20);
     const { todayKey, tomorrowKey, todayLabel } = getThaiDateContext();
-    const completion = await createArayaResponse({ userText: message, memoryText, scheduleText, history, todayKey, tomorrowKey, todayLabel });
+    const completion = await createArayaResponse({ userText: message, memoryText, scheduleText, caregiverHolidayText, history, todayKey, tomorrowKey, todayLabel });
     const answer = completion?.choices?.[0]?.message?.content?.trim() || "ขออภัยค่ะ อารายายังไม่สามารถตอบได้ในขณะนี้";
 
     await saveChatMessage(sessionId, 'user', message);
@@ -729,9 +731,11 @@ app.post("/webhook", async (req, res) => {
       const memoryText = memories.map(x => `- ${x.content}`).join("\n");
       const scheduleResult = await getAllWorkSchedule();
       const scheduleText = scheduleResult.map(x => `${toDateKey(x.work_date)} : ${x.shift}`).join("\n");
+      const caregiverHolidayResult = await getAllCaregiverHolidays();
+      const caregiverHolidayText = caregiverHolidayResult.map(x => `${toDateKey(x.holiday_date)} : ${x.description}`).join("\n");
       const history = await getChatHistory(lineSessionId, 20);
       const { todayKey, tomorrowKey, todayLabel } = getThaiDateContext();
-      const completion = await createArayaResponse({ userText: prompt, memoryText, scheduleText, history, todayKey, tomorrowKey, todayLabel });
+      const completion = await createArayaResponse({ userText: prompt, memoryText, scheduleText, caregiverHolidayText, history, todayKey, tomorrowKey, todayLabel });
       const answer = completion?.choices?.[0]?.message?.content?.trim() || "ขออภัยค่ะ อารายายังไม่สามารถตอบได้ในขณะนี้";
 
       await saveChatMessage(lineSessionId, 'user', prompt);

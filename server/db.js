@@ -243,6 +243,21 @@ async function getCaregiverHolidaysByMonth(year, month) {
   return result.rows;
 }
 
+async function getAllCaregiverHolidays(limit = 1000) {
+  const safeLimit = Math.max(1, Math.min(5000, Number(limit) || 1000));
+  const result = await pool.query(
+    `
+      SELECT *
+      FROM caregiver_holidays
+      ORDER BY holiday_date
+      LIMIT $1
+    `,
+    [safeLimit]
+  );
+
+  return result.rows;
+}
+
 async function getAllWorkSchedule(limit = 1000) {
   const result = await pool.query(
     `
@@ -387,6 +402,7 @@ module.exports = {
   deleteWorkScheduleEntry,
   upsertCaregiverHoliday,
   deleteCaregiverHolidayByDate,
+  getAllCaregiverHolidays,
   getCaregiverHolidaysPaged,
   getCaregiverHolidaysByMonth,
   getMemoriesPaged,

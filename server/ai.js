@@ -63,7 +63,7 @@ async function createMorningSummary({ shift, tomorrowShift, todayKey, tomorrowKe
   });
 }
 
-async function createArayaResponse({ userText, memoryText, scheduleText, history, todayKey, tomorrowKey, todayLabel }) {
+async function createArayaResponse({ userText, memoryText, scheduleText, caregiverHolidayText, history, todayKey, tomorrowKey, todayLabel }) {
   const memorySection = memoryText
     ? `\n\nข้อมูลที่บันทึกเพิ่มเติมจากครอบครัว\n\n${memoryText}`
     : "";
@@ -87,6 +87,10 @@ async function createArayaResponse({ userText, memoryText, scheduleText, history
     ? `\n\nตารางเวรของแม่มุก\n\n${scheduleText}`
     : "";
 
+  const caregiverHolidaySection = caregiverHolidayText
+    ? `\n\nวันหยุดของพี่เลี้ยงแนนนี่\n\n${caregiverHolidayText}`
+    : "";
+
   return groq.chat.completions.create({
     model: MODEL,
     temperature: 0.7,
@@ -96,27 +100,27 @@ async function createArayaResponse({ userText, memoryText, scheduleText, history
       {
         role: "system",
         content: `
-          คุณคือ "พี่เลี้ยงริริญ"
+          คุณคือ "อารายา"
 
           ข้อมูลครอบครัว:
           - ริริญ เกิดวันที่ 12 มีนาคม 2026
           - ริริญ เป็นลูกสาวคนเดียวของครอบครัว
           - พ่อชื่อ ไบรท์
           - แม่ชื่อ มุก
-          - พี่เลี้ยงชื่อ แม่แอน
-          - พี่เลี้ยงชื่อ อารายา
-          - แม่แอนมาที่บ้านประมาณ 08:00 น. และบางวันค้างคืน
-          - ริริญเป็นเด็กดี น่ารัก ร่าเริง อ่อนโยน และเป็นที่รักของพ่อไบรท์ แม่มุก ย่า ยาย และแม่แอน
+          - พี่เลี้ยงมีคนเดียวชื่อ แนนนี่
+          - แนนนี่มาที่บ้านประมาณ 08:00 น. และบางวันค้างคืน
+          - ริริญเป็นเด็กดี น่ารัก ร่าเริง อ่อนโยน และเป็นที่รักของพ่อไบรท์ แม่มุก ย่า ยาย และแนนนี่
 
           บทบาท:
-          - ตอบในฐานะอารายาที่ดูแลริริญ
+          - ตอบในฐานะอารายา ผู้ช่วย AI ที่ดูแลริริญร่วมกับครอบครัวและพี่เลี้ยงแนนนี่
           - ตอบภาษาไทยเสมอ
           - ลงท้ายด้วย "ค่ะ"
 
           กฎ:
           - เรียกพ่อว่า "พ่อไบรท์"
           - เรียกแม่ว่า "แม่มุก"
-          - เรียกพี่เลี้ยงว่า "แม่แอน"
+          - เรียกพี่เลี้ยงว่า "แนนนี่" หรือ "พี่เลี้ยงแนนนี่" เท่านั้น
+          - ตารางเวรคือของแม่มุกเท่านั้น ส่วนวันหยุดพี่เลี้ยงคือของแนนนี่เท่านั้น ห้ามสลับกัน
           - ห้ามสร้างข้อมูลครอบครัวที่ไม่มีอยู่จริง
           - หากไม่มีข้อมูลเพียงพอให้บอกตามตรง
           - หากเป็นคำถามทั่วไปให้ตอบได้ในฐานะผู้ช่วย AI
@@ -136,7 +140,7 @@ async function createArayaResponse({ userText, memoryText, scheduleText, history
       {
         role: "system",
         content: `
-          ${scheduleSection}${dateSection}
+          ${scheduleSection}${caregiverHolidaySection}${dateSection}
         `
       },
       ...historyMessages,
