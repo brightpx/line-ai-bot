@@ -100,6 +100,10 @@
                   <h5 class="card-title mb-1">บันทึกเวรด่วน</h5>
                   <p class="text-muted mb-0">เลือกวันที่กับรหัสเวรแล้วบันทึกได้เลยโดยไม่ต้องเข้า LINE ค่ะ</p>
                 </div>
+                <div class="d-flex gap-2 flex-shrink-0">
+                  <button type="button" id="multiShiftBtn" class="btn btn-sm btn-outline-primary">เพิ่มหลายวัน</button>
+                  <button type="button" id="cgHolidayBtn" class="btn btn-sm btn-outline-secondary">วันหยุดพี่เลี้ยง</button>
+                </div>
               </div>
               <form id="quickSaveForm" class="row g-2 align-items-end">
                 <div class="col-12 col-md-4">
@@ -227,6 +231,62 @@
           <button type="button" class="btn-close btn-close-white" aria-label="Close" id="dayModalClose"></button>
         </div>
         <div id="dayModalBody"></div>
+      </div>
+    </div>
+    <!-- popup เพิ่มเวรหลายวัน (กดปุ่ม "เพิ่มหลายวัน" ข้างบันทึกเวรด่วน) -->
+    <div id="multiShiftModal" class="day-modal hidden">
+      <div class="day-modal-backdrop" id="multiShiftBackdrop"></div>
+      <div class="day-modal-card">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h6 class="mb-0">เพิ่มเวรหลายวัน</h6>
+          <button type="button" class="btn-close btn-close-white" aria-label="Close" id="multiShiftClose"></button>
+        </div>
+        <form id="multiShiftForm">
+          <div class="mb-2">
+            <label for="multiStartDate" class="form-label small text-muted">ตั้งแต่วันที่</label>
+            <input id="multiStartDate" class="form-control" type="date" required />
+          </div>
+          <div class="mb-2">
+            <label for="multiEndDate" class="form-label small text-muted">ถึงวันที่</label>
+            <input id="multiEndDate" class="form-control" type="date" required />
+          </div>
+          <div class="mb-3">
+            <label for="multiShiftCode" class="form-label small text-muted">รหัสเวร</label>
+            <select id="multiShiftCode" class="form-select" required>
+              <option value="D9">D9 (8:00-16:00)</option>
+              <option value="A12">A12 (8:00-20:00)</option>
+              <option value="M1">M1 (6:00-14:00)</option>
+              <option value="A30">A30 (8:00-22:00)</option>
+              <option value="A49">A49 (6:00-16:00)</option>
+              <option value="X">X (หยุด)</option>
+              <option value="กลางคืน">กลางคืน</option>
+            </select>
+          </div>
+          <button type="submit" id="multiShiftSaveBtn" class="btn btn-primary w-100">บันทึกทุกวันในช่วงนี้</button>
+        </form>
+        <div id="multiShiftMsg" class="small mt-2 text-muted"></div>
+      </div>
+    </div>
+    <!-- popup เพิ่มวันหยุดพี่เลี้ยง -->
+    <div id="cgHolidayModal" class="day-modal hidden">
+      <div class="day-modal-backdrop" id="cgHolidayBackdrop"></div>
+      <div class="day-modal-card">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h6 class="mb-0">เพิ่มวันหยุดพี่เลี้ยง</h6>
+          <button type="button" class="btn-close btn-close-white" aria-label="Close" id="cgHolidayClose"></button>
+        </div>
+        <form id="cgHolidayForm">
+          <div class="mb-2">
+            <label for="cgHolidayDate" class="form-label small text-muted">วันที่</label>
+            <input id="cgHolidayDate" class="form-control" type="date" required />
+          </div>
+          <div class="mb-3">
+            <label for="cgHolidayDesc" class="form-label small text-muted">คำอธิบาย</label>
+            <input id="cgHolidayDesc" class="form-control" type="text" placeholder="เช่น ลากิจ" required />
+          </div>
+          <button type="submit" id="cgHolidaySaveBtn" class="btn btn-primary w-100">บันทึกวันหยุด</button>
+        </form>
+        <div id="cgHolidayMsg" class="small mt-2 text-muted"></div>
       </div>
     </div>
     <div id="chatPopup" class="chat-popup">
@@ -928,6 +988,115 @@
       }
       // ===== จบบันทึกเวรด่วน =====
 
+      // ===== popup เพิ่มเวรหลายวัน + วันหยุดพี่เลี้ยง (ใช้ auth แบบเดียวกับบันทึกเวรด่วน) =====
+      function adminHeaders() {
+        const headers = { 'Content-Type': 'application/json' };
+        const savedAuth = sessionStorage.getItem('adminAuth');
+        if (savedAuth) headers['Authorization'] = 'Basic ' + savedAuth;
+        return headers;
+      }
+
+      async function fetchWithAdminAuth(url, body) {
+        const headers = adminHeaders();
+        async function post(h) {
+          return fetch(url, { method: 'POST', headers: h, body: JSON.stringify(body) });
+        }
+        let res = await post(headers);
+        if (res.status === 401) {
+          const user = prompt('ชื่อผู้ดูแล (admin):', 'admin') || 'admin';
+          const pass = prompt('รหัสผ่านผู้ดูแล:') || '';
+          const token = btoa(`${user}:${pass}`);
+          headers['Authorization'] = 'Basic ' + token;
+          res = await post(headers);
+          if (res.ok) sessionStorage.setItem('adminAuth', token);
+        }
+        if (!res.ok) throw new Error(await res.text());
+        return res;
+      }
+
+      function openPopup(id) {
+        document.getElementById(id)?.classList.remove('hidden');
+      }
+      function closePopup(id) {
+        document.getElementById(id)?.classList.add('hidden');
+      }
+
+      function setPopupMsg(id, message, isError = false) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.textContent = message;
+        el.className = `small mt-2 ${isError ? 'text-danger' : 'text-success'}`;
+      }
+
+      // บวกวันแบบปฏิทิน (ไม่ใช้ toISOString กันวันเลื่อนตามเขตเวลา)
+      function addDaysKeyLocal(key, n) {
+        const [y, m, d] = key.split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+        dt.setDate(dt.getDate() + n);
+        const yy = dt.getFullYear();
+        const mm = String(dt.getMonth() + 1).padStart(2, '0');
+        const dd = String(dt.getDate()).padStart(2, '0');
+        return `${yy}-${mm}-${dd}`;
+      }
+
+      async function multiShiftSave(event) {
+        if (event) event.preventDefault();
+        const start = document.getElementById('multiStartDate')?.value || '';
+        const end = document.getElementById('multiEndDate')?.value || '';
+        const code = document.getElementById('multiShiftCode')?.value || '';
+        const shift = QUICK_SHIFT_MAP[code];
+        const btn = document.getElementById('multiShiftSaveBtn');
+        if (!start || !end || !shift) {
+          setPopupMsg('multiShiftMsg', 'กรุณาเลือกช่วงวันที่และรหัสเวรก่อนค่ะ', true);
+          return;
+        }
+        if (end < start) {
+          setPopupMsg('multiShiftMsg', 'วันสิ้นสุดต้องไม่ก่อนวันเริ่มต้นค่ะ', true);
+          return;
+        }
+        if (btn) btn.disabled = true;
+        try {
+          let cur = start, count = 0;
+          while (cur <= end && count < 62) {
+            setPopupMsg('multiShiftMsg', `กำลังบันทึก ${cur}... (${count + 1})`);
+            await fetchWithAdminAuth('/api/admin/schedule', { work_date: cur, shift });
+            cur = addDaysKeyLocal(cur, 1);
+            count++;
+          }
+          setPopupMsg('multiShiftMsg', `บันทึกเวร ${shift} จำนวน ${count} วันเรียบร้อยแล้วค่ะ`);
+          loadDashboard().catch(err => console.error(err));
+        } catch (err) {
+          setPopupMsg('multiShiftMsg', `บันทึกไม่สำเร็จ: ${err.message}`, true);
+          console.error(err);
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      }
+
+      async function cgHolidaySave(event) {
+        if (event) event.preventDefault();
+        const holiday_date = document.getElementById('cgHolidayDate')?.value || '';
+        const description = document.getElementById('cgHolidayDesc')?.value.trim() || '';
+        const btn = document.getElementById('cgHolidaySaveBtn');
+        if (!holiday_date || !description) {
+          setPopupMsg('cgHolidayMsg', 'กรุณาเลือกวันที่และใส่คำอธิบายก่อนค่ะ', true);
+          return;
+        }
+        if (btn) btn.disabled = true;
+        setPopupMsg('cgHolidayMsg', 'กำลังบันทึก...');
+        try {
+          await fetchWithAdminAuth('/api/admin/caregiver-holidays', { holiday_date, description });
+          setPopupMsg('cgHolidayMsg', `บันทึกวันหยุดพี่เลี้ยง ${holiday_date} เรียบร้อยแล้วค่ะ`);
+          loadDashboard().catch(err => console.error(err));
+        } catch (err) {
+          setPopupMsg('cgHolidayMsg', `บันทึกไม่สำเร็จ: ${err.message}`, true);
+          console.error(err);
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      }
+      // ===== จบ popup เพิ่มเวรหลายวัน + วันหยุดพี่เลี้ยง =====
+
       document.addEventListener('DOMContentLoaded', () => {
         renderRirinAge();
         loadRoutineGuide(false);
@@ -981,6 +1150,27 @@
 
         const quickSaveForm = document.getElementById('quickSaveForm');
         if (quickSaveForm) quickSaveForm.addEventListener('submit', quickSaveShift);
+
+        // popup เพิ่มเวรหลายวัน + วันหยุดพี่เลี้ยง (ปุ่มเล็ก ไม่เกะกะ เปิดเมื่อกดเท่านั้น)
+        const multiShiftBtn = document.getElementById('multiShiftBtn');
+        const cgHolidayBtn = document.getElementById('cgHolidayBtn');
+        if (multiShiftBtn) multiShiftBtn.addEventListener('click', () => openPopup('multiShiftModal'));
+        if (cgHolidayBtn) cgHolidayBtn.addEventListener('click', () => openPopup('cgHolidayModal'));
+        const multiShiftClose = document.getElementById('multiShiftClose');
+        const multiShiftBackdrop = document.getElementById('multiShiftBackdrop');
+        if (multiShiftClose) multiShiftClose.addEventListener('click', () => closePopup('multiShiftModal'));
+        if (multiShiftBackdrop) multiShiftBackdrop.addEventListener('click', () => closePopup('multiShiftModal'));
+        const cgHolidayClose = document.getElementById('cgHolidayClose');
+        const cgHolidayBackdrop = document.getElementById('cgHolidayBackdrop');
+        if (cgHolidayClose) cgHolidayClose.addEventListener('click', () => closePopup('cgHolidayModal'));
+        if (cgHolidayBackdrop) cgHolidayBackdrop.addEventListener('click', () => closePopup('cgHolidayModal'));
+        const multiShiftForm = document.getElementById('multiShiftForm');
+        if (multiShiftForm) multiShiftForm.addEventListener('submit', multiShiftSave);
+        const cgHolidayForm = document.getElementById('cgHolidayForm');
+        if (cgHolidayForm) cgHolidayForm.addEventListener('submit', cgHolidaySave);
+        document.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape') { closePopup('multiShiftModal'); closePopup('cgHolidayModal'); }
+        });
 
         // ลงทะเบียน service worker (PWA ติดตั้งได้ + เปิดแบบ offline ได้ค่ะ)
         if ('serviceWorker' in navigator) {
