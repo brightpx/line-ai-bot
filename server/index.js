@@ -10,6 +10,7 @@ const getShiftCategoryLabel = getShiftCategory.getShiftCategoryLabel || ((c) => 
   shift_8_20: "8:00-20:00",
   shift_6_14: "6:00-14:00",
   shift_8_22: "8:00-22:00",
+  shift_6_16: "6:00-16:00",
   night: "กลางคืน",
   off: "หยุด",
   other: "อื่นๆ",
@@ -110,7 +111,7 @@ function addDaysKey(key, n) {
 }
 
 // รหัสเวร: D9=8:00-16:00, D9A12=8:00-20:00, M1=6:00-14:00,
-// D9A30=8:00-22:00, X=หยุด, กลางคืน, อื่นๆ
+// D9A30=8:00-22:00, M1A49=6:00-16:00, X=หยุด, กลางคืน, อื่นๆ
 function parseShiftEasy(raw) {
   const t = toAsciiDigits(raw).trim();
   if (!t) return null;
@@ -120,6 +121,7 @@ function parseShiftEasy(raw) {
   if (code === "d9a12" || code === "a12") return "8:00-20:00";
   if (code === "m1") return "6:00-14:00";
   if (code === "d9a30" || code === "a30") return "8:00-22:00";
+  if (code === "m1a49" || code === "a49") return "6:00-16:00";
   if (code === "x") return "หยุด";
   if (v.includes("หยุด") || v.includes("พัก") || v === "ห" || v === "off") return "หยุด";
   if (v.includes("กลางคืน") || v.includes("ดึก") || v === "ด" || v.includes("night")) return "กลางคืน";
@@ -131,6 +133,7 @@ function parseShiftEasy(raw) {
     if (s === 8 && e === 20) return "8:00-20:00";
     if (s === 6 && e === 14) return "6:00-14:00";
     if (s === 8 && e === 22) return "8:00-22:00";
+    if (s === 6 && e === 16) return "6:00-16:00";
   }
   if (v.includes("เช้า") || v.includes("morning")) return "6:00-14:00";
   if (v.includes("บ่าย") || v.includes("สี่โมง") || v.includes("4โมง") || v.includes("afternoon")) return "8:00-16:00";
@@ -422,6 +425,7 @@ app.get("/api/schedule", async (req, res) => {
       shift_8_20: 0,
       shift_6_14: 0,
       shift_8_22: 0,
+      shift_6_16: 0,
       night: 0,
       off: 0,
       other: 0
@@ -609,7 +613,7 @@ app.post("/webhook", async (req, res) => {
     if (userText.startsWith("/เวร")) {
       const body = userText.replace(/^\/เวร/, "").trim();
       if (!body) {
-        await replyText(event.replyToken, "พิมพ์แบบง่ายได้ค่ะ เช่น\n/เวร\n2026-10-1 D9\n30/9-2/10 X\nพรุ่งนี้ D9A12\n\nรหัสเวร: D9=8:00-16:00, D9A12=8:00-20:00, M1=6:00-14:00, D9A30=8:00-22:00, X=หยุด, กลางคืน, อื่นๆ (พิมพ์ A12/A30 สั้นๆ แทน D9A12/D9A30 ก็ได้)");
+        await replyText(event.replyToken, "พิมพ์แบบง่ายได้ค่ะ เช่น\n/เวร\n2026-10-1 D9\n30/9-2/10 X\nพรุ่งนี้ D9A12\n\nรหัสเวร: D9=8:00-16:00, D9A12=8:00-20:00, M1=6:00-14:00, D9A30=8:00-22:00, M1A49=6:00-16:00, X=หยุด, กลางคืน, อื่นๆ (พิมพ์ A12/A30/A49 สั้นๆ แทน D9A12/D9A30/M1A49 ก็ได้)");
         continue;
       }
       const { todayKey } = getThaiDateContext();

@@ -160,6 +160,17 @@
         </div>
       </div>
     </div>
+    <!-- popup รายละเอียดรายวัน (แตะวันที่ในปฏิทิน โดยเฉพาะบนมือถือ) -->
+    <div id="dayModal" class="day-modal hidden">
+      <div class="day-modal-backdrop" id="dayModalBackdrop"></div>
+      <div class="day-modal-card">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h6 id="dayModalTitle" class="mb-0"></h6>
+          <button type="button" class="btn-close btn-close-white" aria-label="Close" id="dayModalClose"></button>
+        </div>
+        <div id="dayModalBody"></div>
+      </div>
+    </div>
     <div id="chatPopup" class="chat-popup">
       <div id="chatWindow" class="chat-window hidden fade-up delay-1">
         <div class="chat-header d-flex justify-content-between align-items-center px-3 py-2">
@@ -191,6 +202,7 @@
           shift_8_20: 'bg-warning text-dark',
           shift_6_14: 'bg-info text-dark',
           shift_8_22: 'bg-purple text-white',
+          shift_6_16: 'bg-teal text-white',
           night: 'bg-dark text-white',
           off: 'bg-success',
           other: 'bg-secondary'
@@ -333,11 +345,61 @@
         loadDashboard();
       }
 
+      // รหัสเวรแบบย่อสำหรับช่องปฏิทินจอแคบ (ใส่ทั้งคำจะล้นช่อง)
+      function shortShiftLabel(item) {
+        const map = {
+          shift_8_16: '8-16',
+          shift_8_20: '8-20',
+          shift_6_14: '6-14',
+          shift_8_22: '8-22',
+          shift_6_16: '6-16',
+          night: 'ดึก',
+          off: 'หยุด',
+          other: 'อื่นๆ'
+        };
+        return (item && map[item.category]) || (item && item.categoryLabel) || '';
+      }
+
+      // ข้อมูลรายวันสำหรับ popup (แตะวันที่บนมือถือ)
+      let calendarLookup = {};
+      function openDayModal(dateKey) {
+        const modal = document.getElementById('dayModal');
+        const title = document.getElementById('dayModalTitle');
+        const body = document.getElementById('dayModalBody');
+        if (!modal || !title || !body || !dateKey) return;
+        const info = calendarLookup[dateKey] || {};
+        const [y, m, d] = dateKey.split('-').map(Number);
+        let weekday = '';
+        try {
+          weekday = new Date(y, m - 1, d).toLocaleDateString('th-TH', { weekday: 'long' });
+        } catch (e) { /* ignore */ }
+        title.textContent = `${weekday ? weekday + 'ที่ ' : ''}${d} ${monthNames[m - 1]} ${y + 543}`;
+
+        const rows = [];
+        if (info.schedule) {
+          rows.push(`<div class="day-modal-row"><span class="badge bg-primary">เวร</span><span>${escapeHtml(info.schedule.shift)} (${escapeHtml(info.schedule.categoryLabel)})</span></div>`);
+        }
+        if (info.holiday) {
+          rows.push(`<div class="day-modal-row"><span class="badge bg-danger">${escapeHtml(info.holiday.typeLabel)}</span><span>${escapeHtml(info.holiday.name)}</span></div>`);
+        }
+        if (info.caregiverHoliday) {
+          rows.push(`<div class="day-modal-row"><span class="badge bg-purple">พี่เลี้ยง</span><span>${escapeHtml(info.caregiverHoliday.description)}</span></div>`);
+        }
+        body.innerHTML = rows.length
+          ? rows.join('')
+          : '<div class="text-muted">ไม่มีเวร/วันหยุดในวันนี้ค่ะ</div>';
+        modal.classList.remove('hidden');
+      }
+      function closeDayModal() {
+        document.getElementById('dayModal')?.classList.add('hidden');
+      }
+
       function renderCalendar(items, holidays, caregiverHolidays, year, month) {
         const calendarGrid = document.getElementById('calendarGrid');
         if (!calendarGrid) return;
 
         calendarGrid.innerHTML = '';
+        calendarLookup = {};
         const dayNames = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
         const firstDay = new Date(year, month - 1, 1).getDay();
         const daysInMonth = new Date(year, month, 0).getDate();
@@ -395,9 +457,17 @@
           // บนมือถือช่องแคบเกินกว่าจะแสดงข้อความ จึงใช้ title ให้แตะ/hover ดูได้
           if (tooltip.length) cell.title = tooltip.join('\n');
 
+          // เก็บข้อมูลไว้ให้ popup รายละเอียด + ข้อความเวรแบบย่อสำหรับจอแคบ
+          calendarLookup[dateKey] = { holiday, caregiverHoliday, schedule };
+          const miniLabel = schedule ? shortShiftLabel(schedule) : '';
+          if (tooltip.length) cell.classList.add('has-data');
+          cell.dataset.date = dateKey;
+          cell.addEventListener('click', () => openDayModal(dateKey));
+
           cell.innerHTML = `
             <div class="w-100">
               <div class="date-number">${date}</div>
+              ${miniLabel ? `<div class="cell-mini">${miniLabel}</div>` : ''}
               <div class="cell-details">
                 ${holiday ? `<div class="small text-danger mb-1">${holiday.name}</div>` : ''}
                 ${caregiverHoliday ? `<div class="small text-purple mb-1">${caregiverHoliday.description}</div>` : ''}
@@ -520,8 +590,8 @@
 
         renderCalendar(scheduleItems, holidays, caregiverHolidays, year, month);
 
-        const chartData = [counts.shift_8_16 || 0, counts.shift_8_20 || 0, counts.shift_6_14 || 0, counts.shift_8_22 || 0, counts.night || 0, counts.off || 0, counts.other || 0];
-        const chartLabels = ['8:00-16:00', '8:00-20:00', '6:00-14:00', '8:00-22:00', 'กลางคืน', 'หยุด', 'อื่นๆ'];
+        const chartData = [counts.shift_8_16 || 0, counts.shift_8_20 || 0, counts.shift_6_14 || 0, counts.shift_8_22 || 0, counts.shift_6_16 || 0, counts.night || 0, counts.off || 0, counts.other || 0];
+        const chartLabels = ['8:00-16:00', '8:00-20:00', '6:00-14:00', '8:00-22:00', '6:00-16:00', 'กลางคืน', 'หยุด', 'อื่นๆ'];
 
               const ctx = document.getElementById('shiftChart');
         if (!ctx) {
@@ -548,6 +618,7 @@
                   'rgba(251, 191, 36, 0.9)',
                   'rgba(6, 182, 212, 0.9)',
                   'rgba(168, 85, 247, 0.9)',
+                  'rgba(45, 212, 191, 0.9)',
                   'rgba(30, 58, 95, 0.9)',
                   'rgba(16, 185, 129, 0.9)',
                   'rgba(100, 116, 139, 0.9)'
@@ -719,6 +790,14 @@
         if (chatClearBtn) {
           chatClearBtn.addEventListener('click', clearChatHistory);
         }
+
+        const dayModalClose = document.getElementById('dayModalClose');
+        const dayModalBackdrop = document.getElementById('dayModalBackdrop');
+        if (dayModalClose) dayModalClose.addEventListener('click', closeDayModal);
+        if (dayModalBackdrop) dayModalBackdrop.addEventListener('click', closeDayModal);
+        document.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape') closeDayModal();
+        });
 
         loadChatHistory();
 

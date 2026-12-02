@@ -7,9 +7,9 @@ function normalizeShift(value) {
     .replace(/to/g, "-");
 }
 
-// ประเภทเวรปัจจุบัน (7 แบบ):
+// ประเภทเวรปัจจุบัน (8 แบบ):
 // 1. 8:00-16:00, 2. 8:00-20:00, 3. 6:00-14:00, 4. 8:00-22:00,
-// 5. หยุด, 6. กลางคืน, 7. อื่นๆ
+// 5. 6:00-16:00, 6. หยุด, 7. กลางคืน, 8. อื่นๆ
 function getShiftCategory(shift) {
   const raw = String(shift || "");
   const value = normalizeShift(raw);
@@ -28,6 +28,7 @@ function getShiftCategory(shift) {
     if (start === 8 && end === 20) return "shift_8_20";
     if (start === 6 && end === 14) return "shift_6_14";
     if (start === 8 && end === 22) return "shift_8_22";
+    if (start === 6 && end === 16) return "shift_6_16";
   }
 
   // รองรับข้อมูลเก่า (เช้า/บ่าย/เย็น) — map ไปเวรใหม่ที่ใกล้เคียงที่สุด
@@ -45,6 +46,7 @@ function getShiftCategoryLabel(category) {
     shift_8_20: "8:00-20:00",
     shift_6_14: "6:00-14:00",
     shift_8_22: "8:00-22:00",
+    shift_6_16: "6:00-16:00",
     night: "กลางคืน",
     off: "หยุด",
     other: "อื่นๆ",
