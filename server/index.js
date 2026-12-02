@@ -2,7 +2,7 @@
 const path = require("path");
 
 const { initDb, loadMemory, saveMemory, deleteAllMemories, deleteMemoriesByKeyword, upsertWorkScheduleEntry, getAllWorkSchedule, getCurrentMonthWorkSchedule, getTodayShift, getTomorrowShift, deleteWorkScheduleEntry, upsertCaregiverHoliday, deleteCaregiverHolidayByDate, getAllCaregiverHolidays, getCaregiverHolidaysPaged, getCaregiverHolidaysByMonth, getMemoriesPaged, deleteMemoryById, updateMemory, getWorkSchedulePaged, saveChatMessage, getChatHistory, clearChatHistory, deleteOldChatMessages } = require("./db");
-const { replyText, pushText } = require("./lineApi");
+const { replyText, pushText, replyQuickReply } = require("./lineApi");
 const { createMorningSummary, createArayaResponse, createDailyRoutineGuide } = require("./ai");
 const getShiftCategory = require("../shared/shiftCategory");
 const getShiftCategoryLabel = getShiftCategory.getShiftCategoryLabel || ((c) => ({
@@ -212,6 +212,17 @@ function expandDateExpr(expr, baseKey) {
     return null;
   }
   return out.length ? out : null;
+}
+
+// ปุ่ม quick reply สำหรับ /เวร: ปุ่มรหัสแตะแล้วได้ "/เวร <วันที่> <รหัส>" วิ่งผ่าน parse เดิมทันทีค่ะ
+function buildShiftQuickReplyItems(dateWord) {
+  const d = String(dateWord || "วันนี้").trim() || "วันนี้";
+  const codes = ["D9", "A12", "M1", "A30", "A49", "X", "กลางคืน"];
+  return codes.map((c) => ({ label: c, text: `/เวร ${d} ${c}` }));
+}
+
+function buildDateQuickReplyItems() {
+  return ["วันนี้", "พรุ่งนี้", "มะรืน"].map((w) => ({ label: w, text: w }));
 }
 
 function getThaiHolidays(year, month) {
@@ -651,7 +662,8 @@ app.post("/webhook", async (req, res) => {
     if (userText.startsWith("/เวร")) {
       const body = userText.replace(/^\/เวร/, "").trim();
       if (!body) {
-        await replyText(event.replyToken, "พิมพ์แบบง่ายได้ค่ะ เช่น\n/เวร\n2026-10-1 D9\n30/9-2/10 X\nพรุ่งนี้ D9A12\n\nรหัสเวร: D9=8:00-16:00, D9A12=8:00-20:00, M1=6:00-14:00, D9A30=8:00-22:00, M1A49=6:00-16:00, X=หยุด, กลางคืน, อื่นๆ (พิมพ์ A12/A30/A49 สั้นๆ แทน D9A12/D9A30/M1A49 ก็ได้)");
+        const items = [...buildShiftQuickReplyItems("วันนี้"), ...buildDateQuickReplyItems()];
+        await replyQuickReply(event.replyToken, "พิมพ์แบบง่ายได้ค่ะ เช่น\n/เวร\n2026-10-1 D9\n30/9-2/10 X\nพรุ่งนี้ D9A12\n\nรหัสเวร: D9=8:00-16:00, D9A12=8:00-20:00, M1=6:00-14:00, D9A30=8:00-22:00, M1A49=6:00-16:00, X=หยุด, กลางคืน, อื่นๆ (พิมพ์ A12/A30/A49 สั้นๆ แทน D9A12/D9A30/M1A49 ก็ได้)\n\nแตะปุ่มได้เลยค่ะ (รหัสเวร = บันทึกวันนี้, แตะวันที่ก่อนแล้วแตะรหัสเวรค่ะ)", items);
         continue;
       }
       const { todayKey } = getThaiDateContext();
@@ -688,6 +700,11 @@ app.post("/webhook", async (req, res) => {
         msg += `\n\nข้าม ${failed.length} บรรทัด:\n${failed.slice(0, 10).join("\n")}\n\nตัวอย่าง:\n2026-10-1 D9\n30/9-2/10 X\nพรุ่งนี้ 8-16`;
       }
       await replyText(event.replyToken, msg.substring(0, 4000));
+      continue;
+    }
+
+    if (userText === "วันนี้" || userText === "พรุ่งนี้" || userText === "มะรืน") {
+      await replyQuickReply(event.replyToken, `${userText}เวรอะไรคะ? แตะรหัสเวรได้เลยค่ะ`, buildShiftQuickReplyItems(userText));
       continue;
     }
 
