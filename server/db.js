@@ -31,6 +31,15 @@ async function initDb() {
     )
   `);
 
+  // Task 6: tags + expiry — เติมคอลัมน์แบบ IF NOT EXISTS ข้อมูลเดิมไม่หายค่ะ
+  await pool.query(`
+    ALTER TABLE memories ADD COLUMN IF NOT EXISTS tags TEXT[] NOT NULL DEFAULT '{}'
+  `);
+
+  await pool.query(`
+    ALTER TABLE memories ADD COLUMN IF NOT EXISTS expires_at DATE
+  `);
+
   await pool.query(`
     CREATE TABLE IF NOT EXISTS work_schedule (
       id SERIAL PRIMARY KEY,
@@ -69,9 +78,10 @@ async function loadMemory(limit = 100) {
   const result = await pool.query(`
     SELECT *
     FROM memories
+    WHERE (expires_at IS NULL OR expires_at >= (NOW() AT TIME ZONE $1)::date)
     ORDER BY created_at DESC
-    LIMIT $1
-  `, [limit]);
+    LIMIT $2
+  `, [APP_TIMEZONE, limit]);
 
   return result.rows;
 }
@@ -93,13 +103,19 @@ async function getMemoriesPaged(page = 1, pageSize = 20) {
   return { rows, total };
 }
 
-async function saveMemory(text) {
+async function saveMemory(text, opts) {
+  const o = opts || {};
+  const tags = Array.isArray(o.tags)
+    ? o.tags.filter((t) => typeof t === "string" && t.trim()).map((t) => t.trim().toLowerCase())
+    : [];
+  const rawExp = typeof o.expiresAt === "string" ? o.expiresAt : (typeof o.expires_at === "string" ? o.expires_at : "");
+  const expiresAt = /^\d{4}-\d{2}-\d{2}$/.test(rawExp.slice(0, 10)) ? rawExp.slice(0, 10) : null;
   await pool.query(
     `
-    INSERT INTO memories(content)
-    VALUES($1)
+    INSERT INTO memories(content, tags, expires_at)
+    VALUES($1, $2::text[], $3::date)
     `,
-    [text]
+    [text, tags, expiresAt]
   );
 }
 
@@ -108,13 +124,46 @@ async function deleteAllMemories() {
 }
 
 async function deleteMemoriesByKeyword(keyword) {
+  const kw = String(keyword === undefined || keyword === null ? "" : keyword).trim().replace(/^#/, "");
   await pool.query(
     `
     DELETE FROM memories
     WHERE content ILIKE $1
+       OR EXISTS (SELECT 1 FROM unnest(COALESCE(tags, '{}')) AS t WHERE t ILIKE $1)
     `,
-    [`%${keyword}%`]
+    [`%${kw}%`]
   );
+}
+
+// ค้นหาความจำตามคำ (?q= ค้นทั้ง content+tags, ?tag= เทียบแท็กตรง ๆ) — ซ่อนหมดอายุเสมอค่ะ
+async function getMemoriesSearch(search, tag, limit = 100) {
+  const values = [APP_TIMEZONE];
+  const clauses = [`(expires_at IS NULL OR expires_at >= (NOW() AT TIME ZONE $1)::date)`];
+  const keyword = String(search === undefined || search === null ? "" : search).trim();
+  if (keyword) {
+    values.push(`%${keyword}%`);
+    clauses.push(`(content ILIKE $${values.length} OR EXISTS (SELECT 1 FROM unnest(COALESCE(tags, '{}')) AS t WHERE t ILIKE $${values.length}))`);
+  }
+  let t = String(tag === undefined || tag === null ? "" : tag).trim();
+  if (t.charAt(0) === "#") t = t.slice(1);
+  t = t.trim().toLowerCase();
+  if (t) {
+    values.push(t);
+    clauses.push(`$${values.length} = ANY (COALESCE(tags, '{}'))`);
+  }
+  const safeLimit = Math.max(1, Math.min(500, Number(limit) || 100));
+  values.push(safeLimit);
+  const result = await pool.query(
+    `
+      SELECT *
+      FROM memories
+      WHERE ${clauses.join(" AND ")}
+      ORDER BY created_at DESC
+      LIMIT $${values.length}
+    `,
+    values
+  );
+  return result.rows;
 }
 
 async function deleteMemoryById(id) {
@@ -406,6 +455,7 @@ module.exports = {
   getCaregiverHolidaysPaged,
   getCaregiverHolidaysByMonth,
   getMemoriesPaged,
+  getMemoriesSearch,
   deleteMemoryById,
   updateMemory,
   getWorkSchedulePaged,

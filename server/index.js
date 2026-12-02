@@ -1,7 +1,7 @@
 ﻿const express = require("express");
 const path = require("path");
 
-const { initDb, loadMemory, saveMemory, deleteAllMemories, deleteMemoriesByKeyword, upsertWorkScheduleEntry, getAllWorkSchedule, getCurrentMonthWorkSchedule, getTodayShift, getTomorrowShift, deleteWorkScheduleEntry, upsertCaregiverHoliday, deleteCaregiverHolidayByDate, getAllCaregiverHolidays, getCaregiverHolidaysPaged, getCaregiverHolidaysByMonth, getMemoriesPaged, deleteMemoryById, updateMemory, getWorkSchedulePaged, saveChatMessage, getChatHistory, clearChatHistory, deleteOldChatMessages } = require("./db");
+const { initDb, loadMemory, saveMemory, deleteAllMemories, deleteMemoriesByKeyword, upsertWorkScheduleEntry, getAllWorkSchedule, getCurrentMonthWorkSchedule, getTodayShift, getTomorrowShift, deleteWorkScheduleEntry, upsertCaregiverHoliday, deleteCaregiverHolidayByDate, getAllCaregiverHolidays, getCaregiverHolidaysPaged, getCaregiverHolidaysByMonth, getMemoriesPaged, getMemoriesSearch, deleteMemoryById, updateMemory, getWorkSchedulePaged, saveChatMessage, getChatHistory, clearChatHistory, deleteOldChatMessages } = require("./db");
 const { replyText, pushText, replyQuickReply } = require("./lineApi");
 const { createMorningSummary, createArayaResponse, createDailyRoutineGuide } = require("./ai");
 const getShiftCategory = require("../shared/shiftCategory");
@@ -357,6 +357,89 @@ function buildScheduleContext(allRows, opts) {
   return picked.slice(0, 30).join("\n");
 }
 
+// ---------- ความจำ: tags + หมดอายุ ----------
+// ฟังก์ชัน pure ล้วน (ไม่เรียก helper ข้างนอกยกเว้น toAsciiDigits/normalizeTag
+// ที่เทสต์ extract มาพร้อมกัน) เพื่อให้เทสต์ตัดไปรันเดี่ยวได้ค่ะ
+function normalizeTag(raw) {
+  const s = String(raw === undefined || raw === null ? "" : raw).trim();
+  const noHash = s.charAt(0) === "#" ? s.slice(1) : s;
+  return noHash.trim().toLowerCase();
+}
+
+// หมดอายุหรือยัง (เทียบวันแบบสตริง YYYY-MM-DD ตรง ๆ ห้าม toISOString ค่ะ)
+function isExpired(expiresAt, todayKey) {
+  let exp = "";
+  if (typeof expiresAt === "string") {
+    exp = expiresAt.slice(0, 10);
+  } else if (expiresAt instanceof Date && !Number.isNaN(expiresAt.getTime())) {
+    const y = expiresAt.getFullYear();
+    const m = String(expiresAt.getMonth() + 1).padStart(2, "0");
+    const d = String(expiresAt.getDate()).padStart(2, "0");
+    exp = `${y}-${m}-${d}`;
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(exp)) return false;
+  const today = typeof todayKey === "string" ? todayKey.slice(0, 10) : "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) return false;
+  return exp < today;
+}
+
+// แยก "/จำ <ข้อความ> #แท็ก... [หมดอายุ YYYY-MM-DD]" (รองรับเลขไทย) ค่ะ
+function parseMemoryInput(raw) {
+  const original = String(raw === undefined || raw === null ? "" : raw);
+  const ascii = toAsciiDigits(original);
+  let expiresAt = null;
+  let body = original;
+  const mExp = ascii.match(/หมดอายุ\s*(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (mExp) {
+    const yy = Number(mExp[1]);
+    const mo = Number(mExp[2]);
+    const dd = Number(mExp[3]);
+    const p2 = (n) => String(n).padStart(2, "0");
+    const key = `${yy}-${p2(mo)}-${p2(dd)}`;
+    const dt = new Date(Date.UTC(yy, mo - 1, dd));
+    if (mo >= 1 && mo <= 12 && dd >= 1 && dd <= 31 &&
+        dt.getUTCFullYear() === yy && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === dd) {
+      expiresAt = key;
+    }
+    // ตัดส่วน "หมดอายุ ..." ออก (รองรับเลขไทยด้วยค่ะ)
+    body = original.replace(/หมดอายุ\s*[๐-๙0-9]{4}-[๐-๙0-9]{1,2}-[๐-๙0-9]{1,2}/, " ");
+  }
+  const tags = [];
+  const seen = {};
+  const tagRe = /#([^\s#]+)/g;
+  let tm = tagRe.exec(body);
+  while (tm !== null) {
+    const t = normalizeTag(tm[1].replace(/[.,;!?…、，。；：:]+$/, ""));
+    if (t && !seen[t]) {
+      seen[t] = true;
+      tags.push(t);
+    }
+    tm = tagRe.exec(body);
+  }
+  const content = body.replace(/#([^\s#]+)/g, " ").replace(/\s+/g, " ").trim();
+  return { content, tags, expiresAt };
+}
+
+// สร้าง SQL ค้นหาความจำ (pure ไว้เทสต์; db.js ใช้รูปเดียวกันค่ะ)
+function buildSearchSQL(q, tag) {
+  const values = [];
+  const clauses = ["(expires_at IS NULL OR expires_at >= (NOW() AT TIME ZONE 'Asia/Bangkok')::date)"];
+  const keyword = String(q === undefined || q === null ? "" : q).trim();
+  if (keyword) {
+    values.push(`%${keyword}%`);
+    clauses.push(`(content ILIKE $${values.length} OR EXISTS (SELECT 1 FROM unnest(COALESCE(tags, '{}')) AS t WHERE t ILIKE $${values.length}))`);
+  }
+  const t = normalizeTag(tag);
+  if (t) {
+    values.push(t);
+    clauses.push(`$${values.length} = ANY (COALESCE(tags, '{}'))`);
+  }
+  return {
+    text: `SELECT * FROM memories WHERE ${clauses.join(" AND ")} ORDER BY created_at DESC`,
+    values,
+  };
+}
+
 const app = express();
 
 const LINE_GROUP_ID = process.env.LINE_GROUP_ID;
@@ -383,6 +466,12 @@ app.use('/api/admin', requireAdmin);
 // Admin APIs for memories
 app.get('/api/admin/memories', async (req, res) => {
   try {
+    const q = String(req.query.q === undefined || req.query.q === null ? "" : req.query.q).trim();
+    const tag = normalizeTag(req.query.tag);
+    if (q || tag) {
+      const rows = await getMemoriesSearch(q, tag);
+      return res.json({ rows, total: rows.length, page: 1, pageSize: rows.length });
+    }
     const page = Math.max(1, Number(req.query.page) || 1);
     const pageSize = Math.max(1, Math.min(200, Number(req.query.pageSize) || 20));
     const result = await getMemoriesPaged(page, pageSize);
@@ -705,15 +794,30 @@ app.post("/webhook", async (req, res) => {
     const userText = event.message.text.trim();
 
     if (userText.startsWith("/จำ ")) {
-      const memoryText = userText.replace("/จำ ", "").trim();
-      await saveMemory(memoryText);
-      await replyText(event.replyToken, "บันทึกข้อมูลเรียบร้อยค่ะ 💕");
+      const parsed = parseMemoryInput(userText.replace("/จำ ", "").trim());
+      if (!parsed.content) {
+        await replyText(event.replyToken, "พิมพ์แบบนี้นะคะ: /จำ <ข้อความ> #แท็ก [หมดอายุ YYYY-MM-DD] ค่ะ");
+        continue;
+      }
+      await saveMemory(parsed.content, { tags: parsed.tags, expiresAt: parsed.expiresAt });
+      let savedMsg = "บันทึกข้อมูลเรียบร้อยค่ะ 💕";
+      if (parsed.tags.length > 0) {
+        savedMsg += `\nแท็ก: ${parsed.tags.map((t) => `#${t}`).join(" ")}`;
+      }
+      if (parsed.expiresAt) {
+        savedMsg += `\nหมดอายุ: ${parsed.expiresAt}`;
+      }
+      await replyText(event.replyToken, savedMsg.substring(0, 4000));
       continue;
     }
 
     if (userText === "/ข้อมูล") {
       const memories = await loadMemory();
-      const answer = memories.length === 0 ? "ยังไม่มีข้อมูลที่บันทึกไว้ค่ะ" : memories.map(x => `• ${x.content}`).join("\n");
+      const answer = memories.length === 0 ? "ยังไม่มีข้อมูลที่บันทึกไว้ค่ะ" : memories.map(x => {
+        const tags = Array.isArray(x.tags) && x.tags.length > 0 ? ` [${x.tags.map((t) => `#${t}`).join(" ")}]` : "";
+        const exp = x.expires_at ? ` (หมดอายุ ${toDateKey(x.expires_at)})` : "";
+        return `• ${x.content}${tags}${exp}`;
+      }).join("\n");
       await replyText(event.replyToken, answer.substring(0, 4000));
       continue;
     }
