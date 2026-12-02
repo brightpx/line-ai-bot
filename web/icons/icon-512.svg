@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#0f172a"/>
+  <rect x="96" y="128" width="320" height="288" rx="36" fill="none" stroke="#38bdf8" stroke-width="26"/>
+  <line x1="96" y1="208" x2="416" y2="208" stroke="#38bdf8" stroke-width="26"/>
+  <line x1="176" y1="86" x2="176" y2="160" stroke="#38bdf8" stroke-width="26" stroke-linecap="round"/>
+  <line x1="336" y1="86" x2="336" y2="160" stroke="#38bdf8" stroke-width="26" stroke-linecap="round"/>
+  <text x="256" y="352" font-family="sans-serif" font-size="138" font-weight="bold" fill="#f1f5f9" text-anchor="middle">วร</text>
+</svg>
