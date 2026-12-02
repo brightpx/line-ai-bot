@@ -241,29 +241,12 @@
           <h6 class="mb-0">เพิ่มเวรหลายวัน</h6>
           <button type="button" class="btn-close btn-close-white" aria-label="Close" id="multiShiftClose"></button>
         </div>
-        <form id="multiShiftForm">
-          <div class="mb-2">
-            <label for="multiStartDate" class="form-label small text-muted">ตั้งแต่วันที่</label>
-            <input id="multiStartDate" class="form-control" type="date" required />
-          </div>
-          <div class="mb-2">
-            <label for="multiEndDate" class="form-label small text-muted">ถึงวันที่</label>
-            <input id="multiEndDate" class="form-control" type="date" required />
-          </div>
-          <div class="mb-3">
-            <label for="multiShiftCode" class="form-label small text-muted">รหัสเวร</label>
-            <select id="multiShiftCode" class="form-select" required>
-              <option value="D9">D9 (8:00-16:00)</option>
-              <option value="A12">A12 (8:00-20:00)</option>
-              <option value="M1">M1 (6:00-14:00)</option>
-              <option value="A30">A30 (8:00-22:00)</option>
-              <option value="A49">A49 (6:00-16:00)</option>
-              <option value="X">X (หยุด)</option>
-              <option value="กลางคืน">กลางคืน</option>
-            </select>
-          </div>
-          <button type="submit" id="multiShiftSaveBtn" class="btn btn-primary w-100">บันทึกทุกวันในช่วงนี้</button>
-        </form>
+        <div class="mb-2">
+          <label for="multiShiftMonth" class="form-label small text-muted">เดือน</label>
+          <input id="multiShiftMonth" class="form-control" type="month" />
+        </div>
+        <div id="multiDayGrid" class="d-flex flex-column gap-1 mb-3" style="max-height:50vh; overflow:auto;"></div>
+        <button type="button" id="multiShiftSaveBtn" class="btn btn-primary w-100">บันทึกทุกวันที่เปลี่ยน</button>
         <div id="multiShiftMsg" class="small mt-2 text-muted"></div>
       </div>
     </div>
@@ -996,10 +979,14 @@
         return headers;
       }
 
-      async function fetchWithAdminAuth(url, body) {
+      async function fetchWithAdminAuth(url, body, method = 'POST') {
         const headers = adminHeaders();
         async function post(h) {
-          return fetch(url, { method: 'POST', headers: h, body: JSON.stringify(body) });
+          return fetch(url, {
+            method,
+            headers: h,
+            body: body === undefined ? undefined : JSON.stringify(body)
+          });
         }
         let res = await post(headers);
         if (res.status === 401) {
@@ -1028,43 +1015,90 @@
         el.className = `small mt-2 ${isError ? 'text-danger' : 'text-success'}`;
       }
 
-      // บวกวันแบบปฏิทิน (ไม่ใช้ toISOString กันวันเลื่อนตามเขตเวลา)
-      function addDaysKeyLocal(key, n) {
-        const [y, m, d] = key.split('-').map(Number);
-        const dt = new Date(y, m - 1, d);
-        dt.setDate(dt.getDate() + n);
-        const yy = dt.getFullYear();
-        const mm = String(dt.getMonth() + 1).padStart(2, '0');
-        const dd = String(dt.getDate()).padStart(2, '0');
-        return `${yy}-${mm}-${dd}`;
+      const QUICK_SHIFT_CODES = ['D9', 'A12', 'M1', 'A30', 'A49', 'X', 'กลางคืน'];
+      const QUICK_DISPLAY_TO_CODE = Object.fromEntries(
+        Object.entries(QUICK_SHIFT_MAP).map(([code, display]) => [display, code])
+      );
+
+      // โหลดตารางเดือนนั้นมาเติมลงช่องรายวัน (เห็นทั้งเดือน เลือกเวรแยกวันได้)
+      async function loadMultiMonth() {
+        const monthInput = document.getElementById('multiShiftMonth');
+        const grid = document.getElementById('multiDayGrid');
+        if (!monthInput || !grid) return;
+        if (!monthInput.value) {
+          const now = new Date();
+          monthInput.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        }
+        const [year, month] = monthInput.value.split('-').map(Number);
+        setPopupMsg('multiShiftMsg', 'กำลังโหลด...');
+        grid.innerHTML = '';
+        try {
+          const res = await fetch(`/api/schedule?year=${year}&month=${month}`);
+          if (!res.ok) throw new Error(await res.text());
+          const data = await res.json();
+          const byDate = Object.fromEntries((data.items || []).map(i => [i.date, i.shift]));
+          const daysInMonth = new Date(year, month, 0).getDate();
+          const rows = [];
+          for (let d = 1; d <= daysInMonth; d++) {
+            const dateKey = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+            const weekday = new Date(year, month - 1, d).toLocaleDateString('th-TH', { weekday: 'short' });
+            const existing = byDate[dateKey] || '';
+            const selected = QUICK_DISPLAY_TO_CODE[existing] || '';
+            const options = [`<option value="">—</option>`].concat(
+              QUICK_SHIFT_CODES.map(c =>
+                `<option value="${c}"${c === selected ? ' selected' : ''}>${c} (${QUICK_SHIFT_MAP[c]})</option>`
+              )
+            ).join('');
+            rows.push(
+              `<div class="d-flex align-items-center gap-2">` +
+              `<span class="small text-muted" style="min-width:5.5rem;">${d} ${weekday}</span>` +
+              `<select class="form-select form-select-sm multi-day-shift" data-date="${dateKey}" data-original="${escapeHtml(existing)}">${options}</select>` +
+              `</div>`
+            );
+          }
+          grid.innerHTML = rows.join('');
+          setPopupMsg('multiShiftMsg', existing_count_text(byDate, daysInMonth));
+        } catch (err) {
+          setPopupMsg('multiShiftMsg', `โหลดไม่สำเร็จ: ${err.message}`, true);
+          console.error(err);
+        }
       }
 
-      async function multiShiftSave(event) {
-        if (event) event.preventDefault();
-        const start = document.getElementById('multiStartDate')?.value || '';
-        const end = document.getElementById('multiEndDate')?.value || '';
-        const code = document.getElementById('multiShiftCode')?.value || '';
-        const shift = QUICK_SHIFT_MAP[code];
+      function existing_count_text(byDate, daysInMonth) {
+        const n = Object.keys(byDate).length;
+        return `เดือนนี้มีเวรแล้ว ${n} วัน จาก ${daysInMonth} วันค่ะ`;
+      }
+
+      async function multiShiftSave() {
+        const grid = document.getElementById('multiDayGrid');
         const btn = document.getElementById('multiShiftSaveBtn');
-        if (!start || !end || !shift) {
-          setPopupMsg('multiShiftMsg', 'กรุณาเลือกช่วงวันที่และรหัสเวรก่อนค่ะ', true);
-          return;
-        }
-        if (end < start) {
-          setPopupMsg('multiShiftMsg', 'วันสิ้นสุดต้องไม่ก่อนวันเริ่มต้นค่ะ', true);
+        const selects = grid ? Array.from(grid.querySelectorAll('.multi-day-shift')) : [];
+        const changed = selects.filter(sel => {
+          const code = sel.value || '';
+          const next = code ? QUICK_SHIFT_MAP[code] : '';
+          return next !== (sel.dataset.original || '');
+        });
+        if (!changed.length) {
+          setPopupMsg('multiShiftMsg', 'ไม่มีวันที่เปลี่ยนค่ะ', true);
           return;
         }
         if (btn) btn.disabled = true;
         try {
-          let cur = start, count = 0;
-          while (cur <= end && count < 62) {
-            setPopupMsg('multiShiftMsg', `กำลังบันทึก ${cur}... (${count + 1})`);
-            await fetchWithAdminAuth('/api/admin/schedule', { work_date: cur, shift });
-            cur = addDaysKeyLocal(cur, 1);
-            count++;
+          let done = 0;
+          for (const sel of changed) {
+            const date = sel.dataset.date;
+            const code = sel.value || '';
+            done++;
+            setPopupMsg('multiShiftMsg', `กำลังบันทึก ${date}... (${done}/${changed.length})`);
+            if (!code) {
+              await fetchWithAdminAuth(`/api/admin/schedule?date=${date}`, undefined, 'DELETE');
+            } else {
+              await fetchWithAdminAuth('/api/admin/schedule', { work_date: date, shift: QUICK_SHIFT_MAP[code] });
+            }
           }
-          setPopupMsg('multiShiftMsg', `บันทึกเวร ${shift} จำนวน ${count} วันเรียบร้อยแล้วค่ะ`);
+          setPopupMsg('multiShiftMsg', `บันทึก ${changed.length} วันเรียบร้อยแล้วค่ะ`);
           loadDashboard().catch(err => console.error(err));
+          loadMultiMonth().catch(err => console.error(err));
         } catch (err) {
           setPopupMsg('multiShiftMsg', `บันทึกไม่สำเร็จ: ${err.message}`, true);
           console.error(err);
@@ -1154,7 +1188,7 @@
         // popup เพิ่มเวรหลายวัน + วันหยุดพี่เลี้ยง (ปุ่มเล็ก ไม่เกะกะ เปิดเมื่อกดเท่านั้น)
         const multiShiftBtn = document.getElementById('multiShiftBtn');
         const cgHolidayBtn = document.getElementById('cgHolidayBtn');
-        if (multiShiftBtn) multiShiftBtn.addEventListener('click', () => openPopup('multiShiftModal'));
+        if (multiShiftBtn) multiShiftBtn.addEventListener('click', () => { openPopup('multiShiftModal'); loadMultiMonth().catch(err => console.error(err)); });
         if (cgHolidayBtn) cgHolidayBtn.addEventListener('click', () => openPopup('cgHolidayModal'));
         const multiShiftClose = document.getElementById('multiShiftClose');
         const multiShiftBackdrop = document.getElementById('multiShiftBackdrop');
@@ -1164,8 +1198,10 @@
         const cgHolidayBackdrop = document.getElementById('cgHolidayBackdrop');
         if (cgHolidayClose) cgHolidayClose.addEventListener('click', () => closePopup('cgHolidayModal'));
         if (cgHolidayBackdrop) cgHolidayBackdrop.addEventListener('click', () => closePopup('cgHolidayModal'));
-        const multiShiftForm = document.getElementById('multiShiftForm');
-        if (multiShiftForm) multiShiftForm.addEventListener('submit', multiShiftSave);
+        const multiShiftMonth = document.getElementById('multiShiftMonth');
+        if (multiShiftMonth) multiShiftMonth.addEventListener('change', () => loadMultiMonth().catch(err => console.error(err)));
+        const multiShiftSaveBtn = document.getElementById('multiShiftSaveBtn');
+        if (multiShiftSaveBtn) multiShiftSaveBtn.addEventListener('click', multiShiftSave);
         const cgHolidayForm = document.getElementById('cgHolidayForm');
         if (cgHolidayForm) cgHolidayForm.addEventListener('submit', cgHolidaySave);
         document.addEventListener('keydown', (event) => {
