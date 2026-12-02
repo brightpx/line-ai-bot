@@ -95,7 +95,7 @@ async function main() {
     extractFunction(serverSrc, "expandDateExpr") + "\n" +
     extractFunction(serverSrc, "buildShiftQuickReplyItems") + "\n" +
     extractFunction(serverSrc, "buildDateQuickReplyItems");
-  const helpers = new Function(`${helperSrc}\nreturn { parseShiftEasy, expandDateExpr, buildShiftQuickReplyItems, buildDateQuickReplyItems };`)();
+  const helpers = new Function(`${helperSrc}\nreturn { parseShiftEasy, expandDateExpr, addDaysKey, buildShiftQuickReplyItems, buildDateQuickReplyItems };`)();
 
   const shiftItems = helpers.buildShiftQuickReplyItems("วันนี้");
   const shiftLabels = shiftItems.map((x) => x.label);
@@ -103,9 +103,10 @@ async function main() {
     check(shiftLabels.includes(code), `ปุ่มเวรมี ${code}`);
   }
   const dateItems = helpers.buildDateQuickReplyItems();
-  const dateLabels = dateItems.map((x) => x.label);
+  const dateByLabel = Object.fromEntries(dateItems.map((x) => [x.label, x.text]));
   for (const w of ["วันนี้", "พรุ่งนี้", "มะรืน"]) {
-    check(dateLabels.includes(w), `ปุ่มวันที่ ${w}`);
+    check(w in dateByLabel, `ปุ่มวันที่ ${w}`);
+    check(dateByLabel[w] === `/เวร ${w}`, `ปุ่มวันที่ ${w} ส่งแบบมี /เวร นำหน้า`);
   }
   check(shiftItems.length + dateItems.length <= 13, "ปุ่มรวมไม่เกิน 13 (โควตา LINE quick reply)");
 
@@ -132,6 +133,20 @@ async function main() {
     console.log(`ok - ปุ่ม ${item.label} วิ่งผ่าน parse path เดิมได้ค่ะ`);
   }
 
+  // --- ปุ่มวันที่ต้องวิ่งผ่าน expandDateExpr เดิมได้ (มีวันที่แต่ยังไม่มีรหัส) ---
+  const expectedDate = {
+    "วันนี้": baseKey,
+    "พรุ่งนี้": helpers.addDaysKey(baseKey, 1),
+    "มะรืน": helpers.addDaysKey(baseKey, 2),
+  };
+  for (const item of dateItems) {
+    const body = String(item.text).replace(/^\/เวร\s*/, "").trim();
+    const dates = helpers.expandDateExpr(body, baseKey);
+    assert.deepEqual(dates, [expectedDate[item.label]], `ปุ่มวันที่ ${item.label} ผ่าน expandDateExpr เดิมได้ค่ะ`);
+    passed++;
+    console.log(`ok - ปุ่มวันที่ ${item.label} วิ่งผ่าน parse path เดิมได้ค่ะ`);
+  }
+
   // --- /เวร ว่างต้องส่ง quick reply (wiring) ---
   const verPos = serverSrc.indexOf('startsWith("/เวร")');
   assert.ok(verPos !== -1, "มี handler /เวร ค่ะ");
@@ -140,6 +155,8 @@ async function main() {
   check(verRegion.includes("replyQuickReply"), "/เวร ว่างส่ง replyQuickReply");
   check(verRegion.includes("buildShiftQuickReplyItems"), "/เวร ว่างใช้ปุ่มรหัสเวร");
   check(verRegion.includes("buildDateQuickReplyItems"), "/เวร ว่างใช้ปุ่มวันที่");
+  check(verRegion.includes("เวรอะไรคะ"), "/เวร วันที่อย่างเดียวถามรหัสเวรต่อ");
+  check(!serverSrc.includes('userText === "วันนี้"'), "ไม่มีดักคำเปล่า วันนี้/พรุ่งนี้/มะรืน แล้ว");
 
   console.log(`ผ่านทั้งหมด ${passed} ข้อค่ะ`);
 }

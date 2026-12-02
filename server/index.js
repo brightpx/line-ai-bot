@@ -222,7 +222,7 @@ function buildShiftQuickReplyItems(dateWord) {
 }
 
 function buildDateQuickReplyItems() {
-  return ["วันนี้", "พรุ่งนี้", "มะรืน"].map((w) => ({ label: w, text: w }));
+  return ["วันนี้", "พรุ่งนี้", "มะรืน"].map((w) => ({ label: w, text: `/เวร ${w}` }));
 }
 
 function getThaiHolidays(year, month) {
@@ -667,6 +667,14 @@ app.post("/webhook", async (req, res) => {
         continue;
       }
       const { todayKey } = getThaiDateContext();
+      // ปุ่มวันที่ส่ง "/เวร <วันที่>" มา (มีวันที่แต่ยังไม่มีรหัสเวร) → ถามรหัสเวรต่อค่ะ
+      if (!body.includes("\n")) {
+        const dateOnly = expandDateExpr(body, todayKey);
+        if (dateOnly && dateOnly.length > 0 && dateOnly.length <= 62) {
+          await replyQuickReply(event.replyToken, `${body}เวรอะไรคะ? แตะรหัสเวรได้เลยค่ะ`, buildShiftQuickReplyItems(body));
+          continue;
+        }
+      }
       const rows = body.split("\n").map((x) => x.trim()).filter((x) => x);
       const saved = [];
       const failed = [];
@@ -700,11 +708,6 @@ app.post("/webhook", async (req, res) => {
         msg += `\n\nข้าม ${failed.length} บรรทัด:\n${failed.slice(0, 10).join("\n")}\n\nตัวอย่าง:\n2026-10-1 D9\n30/9-2/10 X\nพรุ่งนี้ 8-16`;
       }
       await replyText(event.replyToken, msg.substring(0, 4000));
-      continue;
-    }
-
-    if (userText === "วันนี้" || userText === "พรุ่งนี้" || userText === "มะรืน") {
-      await replyQuickReply(event.replyToken, `${userText}เวรอะไรคะ? แตะรหัสเวรได้เลยค่ะ`, buildShiftQuickReplyItems(userText));
       continue;
     }
 
