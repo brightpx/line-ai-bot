@@ -124,6 +124,13 @@
         return res.json().catch(() => null);
       }
 
+      // กัน XSS: escape ก่อนใส่ innerHTML เสมอค่ะ
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      }
+
       // แปลงค่าจาก API เป็น YYYY-MM-DD โดยไม่ผ่าน UTC
       // (toISOString() จะเลื่อนวันได้ 1 วันเมื่อเขตเวลาเป็น Asia/Bangkok)
       function toDateKey(value) {
@@ -168,12 +175,12 @@
 
           list.innerHTML = rows.length === 0 ? '<li class="list-group-item text-muted">ยังไม่มี</li>' : rows.map(m => {
             const tags = Array.isArray(m.tags) && m.tags.length > 0
-              ? `<div>${m.tags.map(t => `<span class="badge bg-info me-1">#${t}</span>`).join('')}</div>`
+              ? `<div>${m.tags.map(t => `<span class="badge bg-info me-1">#${escapeHtml(t)}</span>`).join('')}</div>`
               : '';
             const exp = m.expires_at
-              ? `<div class="small text-warning">หมดอายุ ${toDateKey(m.expires_at)}</div>`
+              ? `<div class="small text-warning">หมดอายุ ${escapeHtml(toDateKey(m.expires_at))}</div>`
               : '';
-            return `<li class="list-group-item d-flex justify-content-between align-items-start"><div><div class="fw-semibold">${new Date(m.created_at).toLocaleString()}</div><div class="small text-muted" data-id-content="${m.id}">${m.content}</div>${tags}${exp}</div><div class="btn-group btn-group-sm" role="group"><button class="btn btn-outline-primary" data-edit-id="${m.id}">แก้ไข</button><button class="btn btn-outline-danger" data-del-id="${m.id}">ลบ</button></div></li>`;
+            return `<li class="list-group-item d-flex justify-content-between align-items-start"><div><div class="fw-semibold">${new Date(m.created_at).toLocaleString()}</div><div class="small text-muted" data-id-content="${m.id}">${escapeHtml(m.content)}</div>${tags}${exp}</div><div class="btn-group btn-group-sm" role="group"><button class="btn btn-outline-primary" data-edit-id="${m.id}">แก้ไข</button><button class="btn btn-outline-danger" data-del-id="${m.id}">ลบ</button></div></li>`;
           }).join('');
 
           // attach edit/delete handlers

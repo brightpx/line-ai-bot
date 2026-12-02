@@ -964,7 +964,7 @@ app.post("/webhook", async (req, res) => {
       if (!body.includes("\n")) {
         const dateOnly = expandDateExpr(body, todayKey);
         if (dateOnly && dateOnly.length > 0 && dateOnly.length <= 62) {
-          await replyQuickReply(event.replyToken, `${body}เวรอะไรคะ? แตะรหัสเวรได้เลยค่ะ`, buildShiftQuickReplyItems(body));
+          await replyQuickReply(event.replyToken, `${String(body).slice(0, 40)}เวรอะไรคะ? แตะรหัสเวรได้เลยค่ะ`, buildShiftQuickReplyItems(body));
           continue;
         }
       }
