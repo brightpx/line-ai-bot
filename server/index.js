@@ -238,6 +238,42 @@ function getThaiHolidays(year, month) {
     }));
 }
 
+// รวมมุมมองใครอยู่บ้าน + เตือนวันชน (แม่หยุด + แนนนี่หยุดวันเดียวกัน)
+function buildCombined(scheduleItems, caregiverHolidays) {
+  const list = Array.isArray(scheduleItems) ? scheduleItems : [];
+  const hols = Array.isArray(caregiverHolidays) ? caregiverHolidays : [];
+  const cgSet = new Set(
+    hols.map((h) => {
+      if (!h) return "";
+      if (typeof h.date === "string") return h.date.slice(0, 10);
+      if (typeof h.holiday_date === "string") return String(h.holiday_date).slice(0, 10);
+      return "";
+    })
+  );
+  const combined = list.map((item) => {
+    const date = typeof item.date === "string" ? item.date.slice(0, 10) : String(item.date).slice(0, 10);
+    const shift = item.shift;
+    const motherOff = item.category === "off";
+    const caregiverOff = cgSet.has(date);
+    let home = "";
+    if (motherOff && caregiverOff) home = "วันนี้แม่หยุดแต่พี่เลี้ยงก็หยุดค่ะ";
+    else if (motherOff) home = "แม่อยู่ค่ะ (แม่หยุด)";
+    else if (caregiverOff) home = `แม่เวร ${shift} แต่แนนนี่หยุด (มาไม่ได้) ค่ะ`;
+    else home = `แม่เวร ${shift} แนนนี่อยู่ค่ะ`;
+    return { date, shift, caregiverOff, home };
+  });
+  const conflicts = combined
+    .filter((c) => {
+      const src = list.find((x) => {
+        const d = typeof x.date === "string" ? x.date.slice(0, 10) : String(x.date).slice(0, 10);
+        return d === c.date;
+      });
+      return src && src.category === "off" && c.caregiverOff;
+    })
+    .map((c) => c.date);
+  return { combined, conflicts };
+}
+
 const app = express();
 
 const LINE_GROUP_ID = process.env.LINE_GROUP_ID;
@@ -440,7 +476,9 @@ app.get("/api/schedule", async (req, res) => {
       typeLabel: 'วันหยุดพี่เลี้ยง'
     }));
 
-    res.json({ items, counts, holidays, caregiverHolidays: caregiverHolidayItems });
+    const { combined, conflicts } = buildCombined(items, caregiverHolidayItems);
+
+    res.json({ items, counts, holidays, caregiverHolidays: caregiverHolidayItems, combined, conflicts });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "ไม่สามารถดึงข้อมูลตารางเวรได้" });

@@ -70,6 +70,23 @@
         </div>
       </div>
 
+      <div class="row g-4 mb-4">
+        <div class="col-12">
+          <div class="card table-card fade-up delay-2">
+            <div class="card-body">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <div>
+                  <h5 class="card-title mb-1">ใครอยู่บ้าน</h5>
+                  <p class="text-muted mb-0">สรุปว่าแต่ละวันแม่กับแนนนี่ใครอยู่บ้างค่ะ</p>
+                </div>
+              </div>
+              <div id="conflictAlert"></div>
+              <div id="whoHomeList" class="d-flex flex-column gap-2"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div class="row g-4">
         <div class="col-xl-6">
           <div class="card chart-card shadow-sm fade-up delay-1">
@@ -385,6 +402,12 @@
         if (info.caregiverHoliday) {
           rows.push(`<div class="day-modal-row"><span class="badge bg-purple">พี่เลี้ยง</span><span>${escapeHtml(info.caregiverHoliday.description)}</span></div>`);
         }
+        if (info.whoHome) {
+          const clashFlag = info.whoHome.caregiverOff && info.schedule && info.schedule.category === 'off'
+            ? ' <span class="badge bg-danger">ชนกัน</span>'
+            : '';
+          rows.push(`<div class="day-modal-row"><span class="badge bg-success">ใครอยู่บ้าน</span><span>${escapeHtml(info.whoHome.home)}${clashFlag}</span></div>`);
+        }
         body.innerHTML = rows.length
           ? rows.join('')
           : '<div class="text-muted">ไม่มีเวร/วันหยุดในวันนี้ค่ะ</div>';
@@ -488,6 +511,53 @@
         }
       }
 
+      function renderWhoHome(combined, conflicts) {
+        const alertBox = document.getElementById('conflictAlert');
+        const listBox = document.getElementById('whoHomeList');
+        if (!alertBox || !listBox) return;
+        const rows = Array.isArray(combined) ? [...combined].sort((a, b) => String(a.date).localeCompare(String(b.date))) : [];
+        const clash = Array.isArray(conflicts) ? conflicts : [];
+
+        if (clash.length) {
+          alertBox.innerHTML = `<div class="alert alert-danger mb-3">วันนี้แม่หยุดแต่พี่เลี้ยงก็หยุดค่ะ: ${clash.map(d => escapeHtml(d)).join(', ')}</div>`;
+        } else {
+          alertBox.innerHTML = '';
+        }
+
+        if (!rows.length) {
+          listBox.innerHTML = '<div class="text-muted">ยังไม่มีข้อมูลเวรในเดือนนี้ค่ะ</div>';
+          return;
+        }
+
+        listBox.innerHTML = rows.map(item => {
+          const isClash = clash.includes(item.date);
+          const badge = isClash
+            ? '<span class="badge bg-danger">ชนกัน</span>'
+            : item.caregiverOff
+              ? '<span class="badge bg-purple">แนนนี่หยุด</span>'
+              : String(item.home || '').includes('แม่อยู่')
+                ? '<span class="badge bg-success">แม่อยู่</span>'
+                : '<span class="badge bg-primary">ปกติ</span>';
+          if (typeof calendarLookup !== 'undefined' && calendarLookup && calendarLookup[item.date]) {
+            calendarLookup[item.date].whoHome = item;
+          }
+          const cell = document.querySelector(`.calendar-day[data-date="${item.date}"]`);
+          if (cell && isClash && !cell.querySelector('.clash-flag')) {
+            const flag = document.createElement('span');
+            flag.className = 'badge bg-danger clash-flag';
+            flag.textContent = 'ชนกัน';
+            const holder = cell.querySelector('.cell-badges');
+            if (holder) holder.appendChild(flag);
+            else cell.appendChild(flag);
+          }
+          return `<div class="d-flex justify-content-between align-items-center border-bottom py-2">`
+            + `<div><span class="text-muted">${escapeHtml(item.date)}</span>`
+            + ` <span class="fw-semibold">${escapeHtml(item.shift || '')}</span>`
+            + `<div class="small">${escapeHtml(item.home || '')}</div></div>`
+            + `<div>${badge}</div></div>`;
+        }).join('');
+      }
+
       function renderScheduleTable() {
         const tbody = document.getElementById('scheduleTableBody');
         const pageLabel = document.getElementById('schedulePageLabel');
@@ -589,6 +659,7 @@
         document.getElementById('statusText').textContent = 'อัปเดตข้อมูลเรียบร้อยแล้ว';
 
         renderCalendar(scheduleItems, holidays, caregiverHolidays, year, month);
+        renderWhoHome(data.combined, data.conflicts);
 
         const chartData = [counts.shift_8_16 || 0, counts.shift_8_20 || 0, counts.shift_6_14 || 0, counts.shift_8_22 || 0, counts.shift_6_16 || 0, counts.night || 0, counts.off || 0, counts.other || 0];
         const chartLabels = ['8:00-16:00', '8:00-20:00', '6:00-14:00', '8:00-22:00', '6:00-16:00', 'กลางคืน', 'หยุด', 'อื่นๆ'];
