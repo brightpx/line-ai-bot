@@ -285,6 +285,78 @@ function buildCombined(scheduleItems, caregiverHolidays) {
   return { combined, conflicts };
 }
 
+// สร้าง scheduleText แบบประหยัด token สำหรับ AI — ส่งเฉพาะเวรที่เกี่ยวข้องค่ะ
+// หน้าต่าง [today-7, tomorrow+7] + วันอื่นที่ข้อความอ้างถึง (YYYY-MM-DD ใน userText)
+// ถ้าไม่ใช่คำถามเรื่องเวร คืน "" (ไม่แปะตารางเลย) เพื่อให้ payload เล็ก/เร็วตอน cold-start ค่ะ
+// ฟังก์ชันนี้ต้องพึ่งตัวเองล้วน (ไม่เรียก helper ข้างนอก) เพื่อให้เทสต์ extract ไปรันเดี่ยวได้ค่ะ
+function buildScheduleContext(allRows, opts) {
+  function pad2c(n) { return String(n).padStart(2, "0"); }
+  function daysInMonth(y, m) {
+    if (m === 2) return ((y % 4 === 0 && y % 100 !== 0) || y % 400 === 0) ? 29 : 28;
+    return [4, 6, 9, 11].indexOf(m) !== -1 ? 30 : 31;
+  }
+  // บวก/ลบวันแบบปฏิทินล้วน ไม่พึ่ง Date/timezone (LF/Asia-Bangkok ปลอดภัย) ค่ะ
+  function shiftKey(key, n) {
+    let y = Number(key.slice(0, 4));
+    let m = Number(key.slice(5, 7));
+    let d = Number(key.slice(8, 10));
+    const step = n < 0 ? -1 : 1;
+    for (let i = 0; i < Math.abs(n); i++) {
+      d += step;
+      if (d < 1) { m -= 1; if (m < 1) { m = 12; y -= 1; } d = daysInMonth(y, m); }
+      else if (d > daysInMonth(y, m)) { d = 1; m += 1; if (m > 12) { m = 1; y += 1; } }
+    }
+    return `${y}-${pad2c(m)}-${pad2c(d)}`;
+  }
+  // แปลง work_date (string หรือ Date) เป็น YYYY-MM-DD โดยไม่ใช้ toISOString ค่ะ
+  function rowKey(v) {
+    if (typeof v === "string") return v.slice(0, 10);
+    if (v instanceof Date && !Number.isNaN(v.getTime())) {
+      return `${v.getFullYear()}-${pad2c(v.getMonth() + 1)}-${pad2c(v.getDate())}`;
+    }
+    return "";
+  }
+  const rows = Array.isArray(allRows) ? allRows : [];
+  const o = opts || {};
+  const todayKey = typeof o.todayKey === "string" ? o.todayKey.slice(0, 10) : "";
+  const tomorrowKey = typeof o.tomorrowKey === "string" ? o.tomorrowKey.slice(0, 10) : "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(todayKey) || !/^\d{4}-\d{2}-\d{2}$/.test(tomorrowKey)) return "";
+  const userText = typeof o.userText === "string" ? o.userText : "";
+  // ถามเรื่องเวรหรือไม่ — userText ว่างถือว่าต้องการบริบทเวร (คงพฤติกรรมเดิมแบบย่อ) ค่ะ
+  let scheduleIntent = !userText.trim();
+  if (!scheduleIntent) {
+    const t = userText.toLowerCase();
+    const hasDate = /\d{4}-\d{2}-\d{2}/.test(userText) || /\d{1,2}\s*\/\s*\d{1,2}/.test(userText);
+    const hasCode = /(^|[^a-z0-9])(d9a12|d9a30|m1a49|d9|m1|a12|a30|a49|x)([^a-z0-9]|$)/.test(t);
+    const hasRange = /\d{1,2}\s*:\s*\d{2}\s*[-–—~]\s*\d{1,2}/.test(t) || /\d{1,2}\s*[-–—~]\s*\d{1,2}/.test(t);
+    scheduleIntent =
+      userText.indexOf("เวร") !== -1 ||
+      userText.indexOf("วันนี้") !== -1 ||
+      userText.indexOf("พรุ่งนี้") !== -1 ||
+      userText.indexOf("มะรืน") !== -1 ||
+      userText.indexOf("เมื่อวาน") !== -1 ||
+      hasDate || hasCode || hasRange;
+  }
+  if (!scheduleIntent) return "";
+  const start = shiftKey(todayKey, -7);
+  const end = shiftKey(tomorrowKey, 7);
+  const extra = {};
+  (userText.match(/\d{4}-\d{2}-\d{2}/g) || []).forEach((k) => { extra[k.slice(0, 10)] = true; });
+  const picked = [];
+  const seen = {};
+  for (const r of rows) {
+    if (!r) continue;
+    const k = rowKey(r.work_date !== undefined ? r.work_date : r.date);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || seen[k]) continue;
+    if ((k >= start && k <= end) || extra[k]) {
+      seen[k] = true;
+      picked.push(`${k} : ${r.shift}`);
+    }
+  }
+  picked.sort();
+  return picked.slice(0, 30).join("\n");
+}
+
 const app = express();
 
 const LINE_GROUP_ID = process.env.LINE_GROUP_ID;
@@ -535,12 +607,12 @@ app.post('/api/chat', async (req, res) => {
     const sessionId = getChatSessionId(req.body.sessionId, 'dashboard');
     const memories = await loadMemory();
     const memoryText = memories.map(x => `- ${x.content}`).join("\n");
+    const { todayKey, tomorrowKey, todayLabel } = getThaiDateContext();
     const scheduleResult = await getAllWorkSchedule();
-    const scheduleText = scheduleResult.map(x => `${toDateKey(x.work_date)} : ${x.shift}`).join("\n");
+    const scheduleText = buildScheduleContext(scheduleResult, { todayKey, tomorrowKey, userText: message });
     const caregiverHolidayResult = await getAllCaregiverHolidays();
     const caregiverHolidayText = caregiverHolidayResult.map(x => `${toDateKey(x.holiday_date)} : ${x.description}`).join("\n");
     const history = await getChatHistory(sessionId, 20);
-    const { todayKey, tomorrowKey, todayLabel } = getThaiDateContext();
     const completion = await createArayaResponse({ userText: message, memoryText, scheduleText, caregiverHolidayText, history, todayKey, tomorrowKey, todayLabel });
     const answer = completion?.choices?.[0]?.message?.content?.trim() || "ขออภัยค่ะ อารายายังไม่สามารถตอบได้ในขณะนี้";
 
@@ -791,12 +863,12 @@ app.post("/webhook", async (req, res) => {
       const lineSessionId = (event.source && (event.source.groupId || event.source.userId)) || 'line';
       const memories = await loadMemory();
       const memoryText = memories.map(x => `- ${x.content}`).join("\n");
+      const { todayKey, tomorrowKey, todayLabel } = getThaiDateContext();
       const scheduleResult = await getAllWorkSchedule();
-      const scheduleText = scheduleResult.map(x => `${toDateKey(x.work_date)} : ${x.shift}`).join("\n");
+      const scheduleText = buildScheduleContext(scheduleResult, { todayKey, tomorrowKey, userText: prompt });
       const caregiverHolidayResult = await getAllCaregiverHolidays();
       const caregiverHolidayText = caregiverHolidayResult.map(x => `${toDateKey(x.holiday_date)} : ${x.description}`).join("\n");
       const history = await getChatHistory(lineSessionId, 20);
-      const { todayKey, tomorrowKey, todayLabel } = getThaiDateContext();
       const completion = await createArayaResponse({ userText: prompt, memoryText, scheduleText, caregiverHolidayText, history, todayKey, tomorrowKey, todayLabel });
       const answer = completion?.choices?.[0]?.message?.content?.trim() || "ขออภัยค่ะ อารายายังไม่สามารถตอบได้ในขณะนี้";
 
