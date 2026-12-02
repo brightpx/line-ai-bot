@@ -1,4 +1,4 @@
-// tests/combined.test.js — combined who-home + conflict warning ค่ะ
+// tests/combined.test.js — combined who-home + เตือนแม่มีเวรแต่พี่เลี้ยงหยุดค่ะ
 // รันด้วย: node tests/combined.test.js (node ล้วน ไม่ใช้ framework ค่ะ)
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -57,7 +57,21 @@ function check(cond, name) {
   console.log(`ok - ${name} ค่ะ`);
 }
 
-// เคสชนกัน 1 วัน -> conflicts มีวันนั้น
+// เคสอันตราย: แม่มีเวร + พี่เลี้ยงหยุด -> conflicts มีวันนั้น (เตือนแดง)
+{
+  const schedule = [
+    { date: "2026-12-01", shift: "หยุด", category: "off" },
+    { date: "2026-12-02", shift: "8:00-16:00", category: "shift_8_16" },
+  ];
+  const holidays = [{ date: "2026-12-02", description: "แนนนี่ลา" }];
+  const { combined, conflicts } = buildCombined(schedule, holidays);
+  check(Array.isArray(combined) && combined.length === 2, "แม่มีเวร+พี่เลี้ยงหยุด: combined มี 2 วัน");
+  check(Array.isArray(conflicts) && conflicts.length === 1 && conflicts[0] === "2026-12-02", "แม่มีเวร+พี่เลี้ยงหยุด: conflicts มีวันนั้น");
+  check(combined[1].caregiverOff === true, "แม่มีเวร+พี่เลี้ยงหยุด: caregiverOff เป็นจริง");
+  check(typeof combined[1].home === "string" && combined[1].home.includes("ไม่มีคนดู"), "แม่มีเวร+พี่เลี้ยงหยุด: home เตือนไม่มีคนดู");
+}
+
+// เคสไม่เป็นไร: แม่หยุด + พี่เลี้ยงหยุดพร้อมกัน -> ไม่เตือน (แม่ดูเองได้)
 {
   const schedule = [
     { date: "2026-12-01", shift: "หยุด", category: "off" },
@@ -65,22 +79,8 @@ function check(cond, name) {
   ];
   const holidays = [{ date: "2026-12-01", description: "แนนนี่ลา" }];
   const { combined, conflicts } = buildCombined(schedule, holidays);
-  check(Array.isArray(combined) && combined.length === 2, "ชนกัน: combined มี 2 วัน");
-  check(Array.isArray(conflicts) && conflicts.length === 1 && conflicts[0] === "2026-12-01", "ชนกัน: conflicts มีวันชน");
-  check(combined[0].caregiverOff === true, "ชนกัน: caregiverOff เป็นจริง");
-  check(typeof combined[0].home === "string" && combined[0].home.includes("วันนี้แม่หยุดแต่พี่เลี้ยงก็หยุด"), "ชนกัน: home มีข้อความชนกัน");
-}
-
-// เคสไม่ชน -> conflicts ว่าง
-{
-  const schedule = [
-    { date: "2026-12-01", shift: "หยุด", category: "off" },
-    { date: "2026-12-02", shift: "8:00-16:00", category: "shift_8_16" },
-  ];
-  const holidays = [{ date: "2026-12-03", description: "แนนนี่ลา" }];
-  const { combined, conflicts } = buildCombined(schedule, holidays);
-  check(conflicts.length === 0, "ไม่ชน: conflicts ว่าง");
-  check(combined[0].home.includes("แม่อยู่") || combined[0].home.includes("อยู่"), "ไม่ชน: แม่หยุด = แม่อยู่");
+  check(conflicts.length === 0, "แม่หยุด+พี่เลี้ยงหยุด: ไม่เตือน");
+  check(combined[0].home.includes("แม่อยู่"), "แม่หยุด+พี่เลี้ยงหยุด: แม่อยู่ (แม่ดูเองได้)");
 }
 
 // เคสวันปกติ home มีเวรแม่ + แนนนี่อยู่
@@ -92,14 +92,13 @@ function check(cond, name) {
   check(combined[0].home.includes("แนนนี่อยู่"), "วันปกติ: home มีแนนนี่อยู่");
 }
 
-// เคสแม่มีเวร + แนนนี่หยุด -> ไม่ใช่ conflicts แต่ home บอกมาไม่ได้
+// เคสแม่หยุดฝ่ายเดียว -> ไม่เตือน
 {
-  const schedule = [{ date: "2026-12-05", shift: "8:00-16:00", category: "shift_8_16" }];
-  const holidays = [{ date: "2026-12-05", description: "แนนนี่ลา" }];
-  const { combined, conflicts } = buildCombined(schedule, holidays);
-  check(conflicts.length === 0, "แนนนี่หยุดฝ่ายเดียว: ไม่ใช่ conflicts");
-  check(combined[0].caregiverOff === true, "แนนนี่หยุดฝ่ายเดียว: caregiverOff เป็นจริง");
-  check(combined[0].home.includes("มาไม่ได้") || combined[0].home.includes("ไม่อยู่"), "แนนนี่หยุดฝ่ายเดียว: home บอกมาไม่ได้/ไม่อยู่");
+  const schedule = [{ date: "2026-12-05", shift: "หยุด", category: "off" }];
+  const { combined, conflicts } = buildCombined(schedule, []);
+  check(conflicts.length === 0, "แม่หยุดฝ่ายเดียว: ไม่เตือน");
+  check(combined[0].caregiverOff === false, "แม่หยุดฝ่ายเดียว: caregiverOff เป็นเท็จ");
+  check(combined[0].home.includes("แม่อยู่"), "แม่หยุดฝ่ายเดียว: home บอกแม่อยู่");
 }
 
 console.log(`ผ่านทั้งหมด ${passed} ข้อค่ะ`);

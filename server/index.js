@@ -250,7 +250,8 @@ function getThaiHolidays(year, month) {
     }));
 }
 
-// รวมมุมมองใครอยู่บ้าน + เตือนวันชน (แม่หยุด + แนนนี่หยุดวันเดียวกัน)
+// รวมมุมมองใครอยู่บ้าน + เตือนวันที่แม่มีเวรแต่พี่เลี้ยงหยุด (ไม่มีคนดูริริญ)
+// แม่หยุด + พี่เลี้ยงหยุดพร้อมกันไม่เป็นไร (แม่ดูเองได้) จึงไม่เตือนค่ะ
 function buildCombined(scheduleItems, caregiverHolidays) {
   const list = Array.isArray(scheduleItems) ? scheduleItems : [];
   const hols = Array.isArray(caregiverHolidays) ? caregiverHolidays : [];
@@ -268,21 +269,17 @@ function buildCombined(scheduleItems, caregiverHolidays) {
     const motherOff = item.category === "off";
     const caregiverOff = cgSet.has(date);
     let home = "";
-    if (motherOff && caregiverOff) home = "วันนี้แม่หยุดแต่พี่เลี้ยงก็หยุดค่ะ";
-    else if (motherOff) home = "แม่อยู่ค่ะ (แม่หยุด)";
-    else if (caregiverOff) home = `แม่เวร ${shift} แต่แนนนี่หยุด (มาไม่ได้) ค่ะ`;
+    if (motherOff) home = "แม่อยู่ค่ะ (แม่หยุด)";
+    else if (caregiverOff) home = `แม่เวร ${shift} แต่แนนนี่หยุด ไม่มีคนดูค่ะ`;
     else home = `แม่เวร ${shift} แนนนี่อยู่ค่ะ`;
     return { date, shift, caregiverOff, home };
   });
-  const conflicts = combined
-    .filter((c) => {
-      const src = list.find((x) => {
-        const d = typeof x.date === "string" ? x.date.slice(0, 10) : String(x.date).slice(0, 10);
-        return d === c.date;
-      });
-      return src && src.category === "off" && c.caregiverOff;
+  const conflicts = list
+    .filter((x) => {
+      const d = typeof x.date === "string" ? x.date.slice(0, 10) : String(x.date).slice(0, 10);
+      return x.category !== "off" && cgSet.has(d);
     })
-    .map((c) => c.date);
+    .map((x) => (typeof x.date === "string" ? x.date.slice(0, 10) : String(x.date).slice(0, 10)));
   return { combined, conflicts };
 }
 

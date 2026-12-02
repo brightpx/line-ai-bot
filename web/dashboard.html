@@ -487,8 +487,8 @@
           rows.push(`<div class="day-modal-row"><span class="badge bg-purple">พี่เลี้ยง</span><span>${escapeHtml(info.caregiverHoliday.description)}</span></div>`);
         }
         if (info.whoHome) {
-          const clashFlag = info.whoHome.caregiverOff && info.schedule && info.schedule.category === 'off'
-            ? ' <span class="badge bg-danger">ชนกัน</span>'
+          const clashFlag = info.whoHome.caregiverOff && info.schedule && info.schedule.category !== 'off'
+            ? ' <span class="badge bg-danger">ไม่มีคนดู</span>'
             : '';
           rows.push(`<div class="day-modal-row"><span class="badge bg-success">ใครอยู่บ้าน</span><span>${escapeHtml(info.whoHome.home)}${clashFlag}</span></div>`);
         }
@@ -603,7 +603,7 @@
         const clash = Array.isArray(conflicts) ? conflicts : [];
 
         if (clash.length) {
-          alertBox.innerHTML = `<div class="alert alert-danger mb-3">วันนี้แม่หยุดแต่พี่เลี้ยงก็หยุดค่ะ: ${clash.map(d => escapeHtml(d)).join(', ')}</div>`;
+          alertBox.innerHTML = `<div class="alert alert-danger mb-3 fw-bold">แม่มีเวรแต่พี่เลี้ยงหยุด ไม่มีคนดูค่ะ: ${clash.map(d => escapeHtml(d)).join(', ')}</div>`;
         } else {
           alertBox.innerHTML = '';
         }
@@ -616,7 +616,7 @@
         listBox.innerHTML = rows.map(item => {
           const isClash = clash.includes(item.date);
           const badge = isClash
-            ? '<span class="badge bg-danger">ชนกัน</span>'
+            ? '<span class="badge bg-danger">ไม่มีคนดู</span>'
             : item.caregiverOff
               ? '<span class="badge bg-purple">แนนนี่หยุด</span>'
               : String(item.home || '').includes('แม่อยู่')
@@ -627,14 +627,18 @@
           }
           const cell = document.querySelector(`.calendar-day[data-date="${item.date}"]`);
           if (cell && isClash && !cell.querySelector('.clash-flag')) {
+            cell.classList.add('border', 'border-danger');
             const flag = document.createElement('span');
             flag.className = 'badge bg-danger clash-flag';
-            flag.textContent = 'ชนกัน';
+            flag.textContent = 'ไม่มีคนดู';
             const holder = cell.querySelector('.cell-badges');
             if (holder) holder.appendChild(flag);
             else cell.appendChild(flag);
           }
-          return `<div class="d-flex justify-content-between align-items-center border-bottom py-2">`
+          const rowClass = isClash
+            ? 'd-flex justify-content-between align-items-center border border-danger rounded bg-danger-subtle px-2 py-2'
+            : 'd-flex justify-content-between align-items-center border-bottom py-2';
+          return `<div class="${rowClass}">`
             + `<div><span class="text-muted">${escapeHtml(item.date)}</span>`
             + ` <span class="fw-semibold">${escapeHtml(item.shift || '')}</span>`
             + `<div class="small">${escapeHtml(item.home || '')}</div></div>`
