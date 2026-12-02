@@ -1,7 +1,8 @@
 ﻿const express = require("express");
+const fs = require("fs");
 const path = require("path");
 
-const { initDb, loadMemory, saveMemory, deleteAllMemories, deleteMemoriesByKeyword, upsertWorkScheduleEntry, getAllWorkSchedule, getCurrentMonthWorkSchedule, getTodayShift, getTomorrowShift, deleteWorkScheduleEntry, upsertCaregiverHoliday, deleteCaregiverHolidayByDate, getAllCaregiverHolidays, getCaregiverHolidaysPaged, getCaregiverHolidaysByMonth, getMemoriesPaged, getMemoriesSearch, deleteMemoryById, updateMemory, getWorkSchedulePaged, saveChatMessage, getChatHistory, clearChatHistory, deleteOldChatMessages } = require("./db");
+const { initDb, loadMemory, saveMemory, deleteAllMemories, deleteMemoriesByKeyword, upsertWorkScheduleEntry, getAllWorkSchedule, getCurrentMonthWorkSchedule, getTodayShift, getTomorrowShift, deleteWorkScheduleEntry, upsertCaregiverHoliday, deleteCaregiverHolidayByDate, getAllCaregiverHolidays, getCaregiverHolidaysPaged, getCaregiverHolidaysByMonth, getMemoriesPaged, getMemoriesSearch, deleteMemoryById, updateMemory, getWorkSchedulePaged, saveChatMessage, getChatHistory, clearChatHistory, deleteOldChatMessages, createMilestone, listMilestones } = require("./db");
 const { replyText, pushText, replyQuickReply } = require("./lineApi");
 const { createMorningSummary, createArayaResponse, createDailyRoutineGuide } = require("./ai");
 const getShiftCategory = require("../shared/shiftCategory");
@@ -440,6 +441,59 @@ function buildSearchSQL(q, tag) {
   };
 }
 
+// ---------- Milestone: บันทึกพัฒนาการ + รูป timeline ----------
+// pure ล้วน (พึ่ง isValidKey ตัวเดียว ไม่เรียก helper ข้างนอก)
+// เพื่อให้เทสต์ตัดซอร์สไปรันเดี่ยวได้ค่ะ
+function validateMilestoneInput(body) {
+  const b = body || {};
+  const happenedOn = String(b.happened_on === undefined || b.happened_on === null ? "" : b.happened_on).slice(0, 10);
+  const title = String(b.title === undefined || b.title === null ? "" : b.title).trim();
+  const note = String(b.note === undefined || b.note === null ? "" : b.note).trim();
+  // วันต้องเป็นปฏิทินจริง (isValidKey ตรวจผ่าน Date.UTC ไม่เลื่อนวันค่ะ)
+  if (!isValidKey(happenedOn)) return { ok: false, error: "วันที่ไม่ถูกต้อง กรุณาใช้ YYYY-MM-DD ที่เป็นวันจริงค่ะ" };
+  if (!title) return { ok: false, error: "กรุณาระบุ title (เช่น คว่ำแล้ว) ด้วยค่ะ" };
+  const photoBase64 = typeof b.photoBase64 === "string" ? b.photoBase64.trim() : "";
+  const photoType = typeof b.photoType === "string" ? b.photoType.trim().toLowerCase() : "";
+  if (!photoBase64 && !photoType) {
+    return { ok: true, value: { happened_on: happenedOn, title, note, photoBase64: "", photoType: "" } };
+  }
+  if (photoType !== "image/jpeg" && photoType !== "image/png") {
+    return { ok: false, error: "รูปต้องเป็นไฟล์ jpg หรือ png เท่านั้นค่ะ" };
+  }
+  if (!/^[A-Za-z0-9+/=\s]+$/.test(photoBase64)) {
+    return { ok: false, error: "photoBase64 ไม่ใช่ base64 ที่ถูกต้องค่ะ" };
+  }
+  let size = 0;
+  try {
+    size = Buffer.byteLength(photoBase64, "base64");
+  } catch (err) {
+    size = Math.floor(photoBase64.length * 3 / 4);
+  }
+  if (size > 2 * 1024 * 1024) return { ok: false, error: "รูปต้องไม่เกิน 2MB ค่ะ" };
+  return { ok: true, value: { happened_on: happenedOn, title, note, photoBase64, photoType } };
+}
+
+// สร้างชื่อไฟล์รูป milestone (pure ไว้เทสต์ค่ะ)
+function buildMilestonePhotoName(happenedOn, photoType, suffix) {
+  const safeDate = String(happenedOn || "").slice(0, 10).replace(/[^0-9-]/g, "") || "unknown";
+  const rawSuffix = suffix === undefined || suffix === null ? Date.now() : suffix;
+  const safeSuffix = String(rawSuffix).replace(/[^A-Za-z0-9-]/g, "").slice(0, 32) || "0";
+  const ext = String(photoType || "").toLowerCase() === "image/png" ? "png" : "jpg";
+  return safeDate + "-" + safeSuffix + "." + ext;
+}
+
+// เรียง milestone เก่า→ใหม่ตาม happened_on (pure ไว้เทสต์ค่ะ)
+function sortMilestones(rows) {
+  const list = Array.isArray(rows) ? rows.slice() : [];
+  return list.sort((a, b) => {
+    const ka = String((a && (a.happened_on !== undefined ? a.happened_on : a.date)) || "").slice(0, 10);
+    const kb = String((b && (b.happened_on !== undefined ? b.happened_on : b.date)) || "").slice(0, 10);
+    if (ka < kb) return -1;
+    if (ka > kb) return 1;
+    return Number((a && a.id) || 0) - Number((b && b.id) || 0);
+  });
+}
+
 const app = express();
 
 const LINE_GROUP_ID = process.env.LINE_GROUP_ID;
@@ -447,9 +501,18 @@ if (!LINE_GROUP_ID) {
   console.warn("Warning: LINE_GROUP_ID is not set. /morning-report will fail without it.");
 }
 
-app.use(express.json());
+app.use(express.json({ limit: "3mb" }));
 
 app.use(express.static(path.join(__dirname, "..", "web")));
+
+// รูป milestone เก็บเป็นไฟล์ใน uploads/ (gitignore) ไม่เก็บ blob ใน PG ค่ะ
+const uploadsDir = path.join(__dirname, "..", "uploads");
+try {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+} catch (err) {
+  console.error("สร้างโฟลเดอร์ uploads ไม่สำเร็จ:", err.message);
+}
+app.use("/uploads", express.static(uploadsDir));
 
 app.get("/", (req, res) => {
   res.sendFile(path.join(__dirname, "..", "web", "dashboard.html"));
@@ -655,6 +718,60 @@ app.get("/api/schedule", async (req, res) => {
     console.error(err);
     res.status(500).json({ error: "ไม่สามารถดึงข้อมูลตารางเวรได้" });
   }
+});
+
+// ---------- Milestone: timeline พัฒนาการ + รูป ----------
+// GET สาธารณะ (โชว์ timeline), POST ต้องผ่าน Basic auth แบบเดียวกับ /api/admin ค่ะ
+app.get("/api/milestones", async (req, res) => {
+  try {
+    const rows = await listMilestones(500);
+    const items = sortMilestones(rows).map((m) => ({
+      id: m.id,
+      happened_on: toDateKey(m.happened_on),
+      title: m.title,
+      note: m.note || "",
+      photo_path: m.photo_path || null,
+    }));
+    res.json({ items });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "ไม่สามารถดึงข้อมูล milestone ได้ค่ะ" });
+  }
+});
+
+app.post("/api/milestones", requireAdmin, async (req, res) => {
+  try {
+    const checked = validateMilestoneInput(req.body || {});
+    if (!checked.ok) return res.status(400).json({ error: checked.error });
+    const v = checked.value;
+    let photoPath = null;
+    if (v.photoBase64) {
+      const suffix = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+      const fileName = buildMilestonePhotoName(v.happened_on, v.photoType, suffix);
+      const filePath = path.join(uploadsDir, fileName);
+      await fs.promises.writeFile(filePath, Buffer.from(v.photoBase64.replace(/\s+/g, ""), "base64"));
+      photoPath = `/uploads/${fileName}`;
+    }
+    const saved = await createMilestone(v.happened_on, v.title, v.note, photoPath);
+    res.json({
+      ok: true,
+      item: {
+        id: saved.id,
+        happened_on: toDateKey(saved.happened_on),
+        title: saved.title,
+        note: saved.note || "",
+        photo_path: saved.photo_path || null,
+      },
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "บันทึก milestone ไม่สำเร็จค่ะ" });
+  }
+});
+
+// หน้า timeline พัฒนาการค่ะ
+app.get("/milestone", (req, res) => {
+  res.sendFile(path.join(__dirname, "..", "web", "milestone.html"));
 });
 
 function getChatSessionId(value, fallback) {

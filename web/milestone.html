@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>พัฒนาการของริริญ</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="/css/theme.css" rel="stylesheet" />
+    <style>
+      .timeline { position: relative; padding-left: 1.75rem; }
+      .timeline::before {
+        content: ""; position: absolute; left: 0.55rem; top: 0.25rem; bottom: 0.25rem;
+        width: 2px; background: rgba(56, 189, 248, 0.35); border-radius: 2px;
+      }
+      .timeline-item { position: relative; }
+      .timeline-item::before {
+        content: ""; position: absolute; left: -1.55rem; top: 0.35rem;
+        width: 0.8rem; height: 0.8rem; border-radius: 50%;
+        background: #38BDF8; border: 2px solid #0f172a;
+      }
+      .timeline-photo { max-width: 100%; max-height: 320px; border-radius: 0.75rem; }
+    </style>
+  </head>
+  <body>
+    <div class="container py-4">
+      <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+          <h2 class="mb-1">พัฒนาการของริริญ</h2>
+          <p class="text-muted mb-0">คว่ำ คลาน ยืน พูดคำแรก — เก็บทุกก้าวไว้ตรงนี้ค่ะ</p>
+        </div>
+        <a href="/" class="btn btn-outline-secondary">กลับสู่แดชบอร์ด</a>
+      </div>
+
+      <div class="card p-3 mb-4">
+        <h5 class="mb-3">บันทึกพัฒนาการใหม่</h5>
+        <form id="milestoneForm" class="row g-2">
+          <div class="col-12 col-md-3">
+            <label for="msDate" class="form-label small text-muted">วันที่</label>
+            <input id="msDate" class="form-control" type="date" required />
+          </div>
+          <div class="col-12 col-md-3">
+            <label for="msTitle" class="form-label small text-muted">เรื่อง (เช่น คว่ำแล้ว)</label>
+            <input id="msTitle" class="form-control" type="text" maxlength="120" placeholder="เช่น คว่ำแล้ว" required />
+          </div>
+          <div class="col-12 col-md-3">
+            <label for="msNote" class="form-label small text-muted">บันทึกเพิ่มเติม</label>
+            <input id="msNote" class="form-control" type="text" maxlength="500" placeholder="เล่ารายละเอียดนิดหน่อยค่ะ" />
+          </div>
+          <div class="col-12 col-md-3">
+            <label for="msPhoto" class="form-label small text-muted">รูป (jpg/png ไม่เกิน 2MB)</label>
+            <input id="msPhoto" class="form-control" type="file" accept="image/jpeg,image/png" />
+          </div>
+          <div class="col-12">
+            <button type="submit" id="msSaveBtn" class="btn btn-primary">บันทึกพัฒนาการ</button>
+          </div>
+        </form>
+        <div id="msMsg" class="small mt-2 text-muted"></div>
+      </div>
+
+      <div id="timelineEmpty" class="text-muted">กำลังโหลด timeline...</div>
+      <div id="timeline" class="timeline d-flex flex-column gap-3"></div>
+    </div>
+
+    <script>
+      // กัน XSS: escape ก่อนใส่ innerHTML เสมอค่ะ
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      }
+
+      // แปลง YYYY-MM-DD เป็นวันที่ไทย (สร้าง Date ตอนเที่ยงกันวันเลื่อนตามเขตเวลาค่ะ)
+      function formatThaiDate(dateKey) {
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateKey || ''));
+        if (!m) return String(dateKey || '');
+        const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0);
+        return d.toLocaleDateString('th-TH', {
+          timeZone: 'Asia/Bangkok',
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric'
+        });
+      }
+
+      // เรียง entries เก่า→ใหม่ตาม happened_on ค่ะ
+      function sortEntries(entries) {
+        return [...(Array.isArray(entries) ? entries : [])].sort((a, b) =>
+          String(a.happened_on || '').localeCompare(String(b.happened_on || ''))
+        );
+      }
+
+      function renderTimeline(entries) {
+        const box = document.getElementById('timeline');
+        const empty = document.getElementById('timelineEmpty');
+        const rows = sortEntries(entries);
+        if (!rows.length) {
+          if (empty) empty.textContent = 'ยังไม่มีบันทึกพัฒนาการค่ะ เริ่มบันทึกก้าวแรกได้เลยนะคะ';
+          if (box) box.innerHTML = '';
+          return;
+        }
+        if (empty) empty.textContent = '';
+        box.innerHTML = rows.map((item) => {
+          const photo = item.photo_path
+            ? `<img class="timeline-photo mt-2" src="${escapeHtml(item.photo_path)}" alt="${escapeHtml(item.title || '')}" loading="lazy" />`
+            : '';
+          return `<div class="card p-3 timeline-item">`
+            + `<div class="small text-muted">${escapeHtml(formatThaiDate(item.happened_on))} <span class="text-secondary">(${escapeHtml(item.happened_on || '')})</span></div>`
+            + `<div class="fw-semibold fs-5">${escapeHtml(item.title || '')}</div>`
+            + (item.note ? `<div class="text-muted">${escapeHtml(item.note)}</div>` : '')
+            + photo
+            + `</div>`;
+        }).join('');
+      }
+
+      async function loadMilestones() {
+        try {
+          const res = await fetch('/api/milestones');
+          if (!res.ok) throw new Error(await res.text());
+          const data = await res.json();
+          renderTimeline(data.items || []);
+        } catch (err) {
+          const empty = document.getElementById('timelineEmpty');
+          if (empty) empty.textContent = `โหลด timeline ไม่สำเร็จ: ${err.message}`;
+          console.error(err);
+        }
+      }
+
+      function setMsMsg(message, isError = false) {
+        const el = document.getElementById('msMsg');
+        if (!el) return;
+        el.textContent = message;
+        el.className = `small mt-2 ${isError ? 'text-danger' : 'text-success'}`;
+      }
+
+      // อ่านไฟล์รูปเป็น base64 (ตรวจชนิด jpg/png + ขนาดไม่เกิน 2MB ค่ะ)
+      function readPhotoAsBase64(file) {
+        return new Promise((resolve, reject) => {
+          if (!file) return resolve({ photoBase64: '', photoType: '' });
+          if (file.type !== 'image/jpeg' && file.type !== 'image/png') {
+            return reject(new Error('รูปต้องเป็นไฟล์ jpg หรือ png เท่านั้นค่ะ'));
+          }
+          if (file.size > 2 * 1024 * 1024) {
+            return reject(new Error('รูปต้องไม่เกิน 2MB ค่ะ'));
+          }
+          const reader = new FileReader();
+          reader.onload = () => {
+            const dataUrl = String(reader.result || '');
+            const comma = dataUrl.indexOf(',');
+            resolve({ photoBase64: comma === -1 ? '' : dataUrl.slice(comma + 1), photoType: file.type });
+          };
+          reader.onerror = () => reject(new Error('อ่านไฟล์รูปไม่สำเร็จค่ะ'));
+          reader.readAsDataURL(file);
+        });
+      }
+
+      async function saveMilestone(event) {
+        if (event) event.preventDefault();
+        const btn = document.getElementById('msSaveBtn');
+        const happened_on = document.getElementById('msDate') ? document.getElementById('msDate').value : '';
+        const title = document.getElementById('msTitle') ? document.getElementById('msTitle').value.trim() : '';
+        const note = document.getElementById('msNote') ? document.getElementById('msNote').value.trim() : '';
+        const file = document.getElementById('msPhoto') && document.getElementById('msPhoto').files
+          ? document.getElementById('msPhoto').files[0]
+          : null;
+        if (!happened_on || !title) {
+          setMsMsg('กรุณาเลือกวันที่และระบุเรื่องก่อนค่ะ', true);
+          return;
+        }
+        if (btn) btn.disabled = true;
+        setMsMsg('กำลังบันทึก...');
+        try {
+          const photo = await readPhotoAsBase64(file);
+          const headers = { 'Content-Type': 'application/json' };
+          const savedAuth = sessionStorage.getItem('adminAuth');
+          if (savedAuth) headers['Authorization'] = 'Basic ' + savedAuth;
+          async function postMilestone(h) {
+            return fetch('/api/milestones', {
+              method: 'POST',
+              headers: h,
+              body: JSON.stringify({ happened_on, title, note, ...photo })
+            });
+          }
+          let res = await postMilestone(headers);
+          if (res.status === 401) {
+            const user = prompt('ชื่อผู้ดูแล (admin):', 'admin') || 'admin';
+            const pass = prompt('รหัสผ่านผู้ดูแล:') || '';
+            const token = btoa(`${user}:${pass}`);
+            headers['Authorization'] = 'Basic ' + token;
+            res = await postMilestone(headers);
+            if (res.ok) sessionStorage.setItem('adminAuth', token);
+          }
+          if (!res.ok) throw new Error(await res.text());
+          setMsMsg('บันทึกพัฒนาการเรียบร้อยแล้วค่ะ');
+          document.getElementById('milestoneForm').reset();
+          loadMilestones().catch((err) => console.error(err));
+        } catch (err) {
+          setMsMsg(`บันทึกไม่สำเร็จ: ${err.message}`, true);
+          console.error(err);
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        const form = document.getElementById('milestoneForm');
+        if (form) form.addEventListener('submit', saveMilestone);
+        loadMilestones();
+      });
+    </script>
+  </body>
+</html>

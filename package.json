@@ -5,7 +5,7 @@
   "main": "server/index.js",
   "scripts": {
     "start": "node server/index.js",
-    "test": "node tests/shift.test.js && node tests/combined.test.js && node tests/quickreply.test.js && node tests/pwa.test.js && node tests/ai-context.test.js && node tests/memory.test.js"
+    "test": "node tests/shift.test.js && node tests/combined.test.js && node tests/quickreply.test.js && node tests/pwa.test.js && node tests/ai-context.test.js && node tests/memory.test.js && node tests/milestone.test.js"
   },
   "keywords": [],
   "author": "",

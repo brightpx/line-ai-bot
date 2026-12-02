@@ -72,6 +72,18 @@ async function initDb() {
     CREATE INDEX IF NOT EXISTS idx_chat_messages_session
     ON chat_messages (session_id, id)
   `);
+
+  // Task 7: milestone พัฒนาการ + รูป (เก็บไฟล์ใน uploads/ ไม่เก็บ blob ใน PG ค่ะ)
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS milestones (
+      id SERIAL PRIMARY KEY,
+      happened_on DATE NOT NULL,
+      title TEXT NOT NULL,
+      note TEXT NOT NULL DEFAULT '',
+      photo_path TEXT,
+      created_at TIMESTAMP DEFAULT NOW()
+    )
+  `);
 }
 
 async function loadMemory(limit = 100) {
@@ -437,6 +449,34 @@ async function deleteOldChatMessages(days = 30) {
   return result.rowCount || 0;
 }
 
+// บันทึก milestone พัฒนาการ (รูปเก็บเป็นไฟล์ใน uploads/ + path ใน DB ค่ะ)
+async function createMilestone(happenedOn, title, note, photoPath) {
+  const result = await pool.query(
+    `
+      INSERT INTO milestones (happened_on, title, note, photo_path)
+      VALUES ($1, $2, $3, $4)
+      RETURNING *
+    `,
+    [happenedOn, title, note || "", photoPath || null]
+  );
+  return result.rows[0];
+}
+
+// ดึง milestone ทั้งหมด เก่า→ใหม่ตาม happened_on ค่ะ
+async function listMilestones(limit = 200) {
+  const safeLimit = Math.max(1, Math.min(1000, Number(limit) || 200));
+  const result = await pool.query(
+    `
+      SELECT *
+      FROM milestones
+      ORDER BY happened_on ASC, id ASC
+      LIMIT $1
+    `,
+    [safeLimit]
+  );
+  return result.rows;
+}
+
 module.exports = {
   initDb,
   loadMemory,
@@ -462,5 +502,7 @@ module.exports = {
   saveChatMessage,
   getChatHistory,
   clearChatHistory,
-  deleteOldChatMessages
+  deleteOldChatMessages,
+  createMilestone,
+  listMilestones
 };
