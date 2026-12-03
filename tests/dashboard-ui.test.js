@@ -16,5 +16,8 @@ has("who-home collapsed box", "whoHomeRest", html);
 // ตารางเวรกระชับ: หน้าน้อยลง + ซ่อนคอลัมน์บันทึกเมื่อบนมือถือ
 has("schedule page size 7", "schedulePageSize = 7", html);
 has("hide created-at on mobile", "schedule-created", css);
+has("clash vivid red bg", "whohome-clash", css);
+has("routine now highlight", "routine-now", html);
+has("mobile badge wrap", "overflow-wrap: anywhere", css);
 if (f) { console.log(`\nRED: ${f} failed`); process.exit(1); }
 console.log("\nGREEN: dashboard compact UI present");

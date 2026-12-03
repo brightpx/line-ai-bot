@@ -361,13 +361,39 @@
         let notesHtml = '';
         let inNotes = false;
 
+        // เวลาปัจจุบัน (Asia/Bangkok) ไว้ไฮไลท์ช่องที่กำลังทำอยู่
+        let nowMin = null;
+        try {
+          const parts = new Intl.DateTimeFormat('en-US', {
+            timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hour12: false
+          }).formatToParts(new Date());
+          const get = t => parts.find(p => p.type === t)?.value;
+          nowMin = Number(get('hour')) * 60 + Number(get('minute'));
+        } catch (e) { /* ถ้าอ่านเวลาไม่ได้ก็ไม่ไฮไลท์ */ }
+
+        const toMin = (t) => {
+          const m = /^(\d{1,2}):(\d{2})/.exec(t || '');
+          return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+        };
+
         for (const line of lines) {
           if (/หมายเหตุ/i.test(line)) { inNotes = true; continue; }
           const parts = line.split('|').map(p => p.trim());
           if (!inNotes && parts.length >= 3 && /^\d{1,2}:\d{2}/.test(parts[0])) {
+            // ช่วง "HH:MM–HH:MM": ไฮไลท์แถวที่เวลาปัจจุบันอยู่ในช่วงนั้น
+            let isNow = false;
+            if (nowMin !== null) {
+              const [s, e] = String(parts[0]).split(/[–—-]/).map(x => x.trim());
+              const sMin = toMin(s), eMin = toMin(e);
+              if (sMin !== null && eMin !== null && eMin > sMin) {
+                isNow = nowMin >= sMin && nowMin < eMin;
+              } else if (sMin !== null) {
+                isNow = nowMin >= sMin;
+              }
+            }
             scheduleHtml += `
-              <div class="routine-item">
-                <span class="routine-time">${escapeHtml(parts[0])}</span>
+              <div class="routine-item${isNow ? ' routine-now' : ''}">
+                <span class="routine-time">${escapeHtml(parts[0])}${isNow ? ' • ตอนนี้' : ''}</span>
                 <div class="routine-detail">
                   <div class="routine-activity">${escapeHtml(parts[1])}</div>
                   <div class="routine-desc">${escapeHtml(parts.slice(2).join(' — '))}</div>
@@ -641,7 +667,7 @@
             else cell.appendChild(flag);
           }
           const rowClass = isClash
-            ? 'd-flex justify-content-between align-items-center border border-danger rounded bg-danger-subtle px-2 py-2'
+            ? 'd-flex justify-content-between align-items-center border border-danger rounded whohome-clash px-2 py-2'
             : 'd-flex justify-content-between align-items-center border-bottom py-2';
           return `<div class="${rowClass}">`
             + `<div><span class="text-muted">${escapeHtml(item.date)}</span>`

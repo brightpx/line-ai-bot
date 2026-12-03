@@ -144,6 +144,12 @@
   background: rgba(148, 163, 184, 0.10);
 }
 
+/* ช่องเวลาที่กำลังทำอยู่ตอนนี้ */
+.routine-item.routine-now {
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+}
+
 .routine-time {
   flex: 0 0 auto;
   min-width: 108px;
@@ -536,6 +542,11 @@
   .calendar-day .badge {
     font-size: 0.8rem;
     padding: 0.25rem 0.5rem;
+    /* ขึ้นบรรทัดใหม่แทนตัด ... (จอแคบ) */
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
   }
 
   /* ชื่อวันหยุดยาวๆ ล้นช่องบนจอกลาง — ซ่อนแล้วให้แตะดูใน popup แทน */
@@ -564,16 +575,17 @@
     text-align: center;
   }
 
-  /* โชว์รหัสเวรย่อ (8-16/หยุด/ดึก) แทนข้อความยาว */
+  /* โชว์รหัสเวรย่อ (8-16/หยุด/ดึก) แทนข้อความยาว — ขึ้นบรรทัดใหม่ ไม่ตัด ... */
   .calendar-day .cell-mini {
     display: block;
     font-size: 0.85rem;
     font-weight: 700;
     line-height: 1.3;
     text-align: center;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
     max-width: 100%;
     padding: 0 0.1rem;
     color: var(--text-primary);
@@ -605,6 +617,14 @@
     padding: 0.35rem 0.1rem;
     font-size: 0.7rem;
     justify-content: center;
+  }
+
+  /* badge ในช่องปฏิทิน (เช่นป้ายเตือน) ขึ้นบรรทัดใหม่ ไม่ตัด ... */
+  .calendar-day .badge {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
   }
 
   .calendar-day.today {
@@ -652,6 +672,11 @@
     width: 5px;
     height: 5px;
   }
+}
+
+/* แถวเตือนไม่มีคนดู: แดงโปร่งใสเด่นชัด (แทน bg-danger-subtle ที่จางไป) */
+.whohome-clash {
+  background: rgba(239, 68, 68, 0.28);
 }
 
 /* ตารางเวรกระชับ: แถวเตี้ยลง + ซ่อนคอลัมน์ "บันทึกเมื่อ" บนมือถือ */
