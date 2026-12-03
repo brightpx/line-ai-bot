@@ -178,7 +178,7 @@
                       <th>วันที่</th>
                       <th>เวร</th>
                       <th>ประเภท</th>
-                      <th>บันทึกเมื่อ</th>
+                      <th class="schedule-created">บันทึกเมื่อ</th>
                     </tr>
                   </thead>
                   <tbody id="scheduleTableBody">
@@ -315,7 +315,7 @@
       let currentMonth = new Date().getMonth() + 1;
       let scheduleItems = [];
       let currentSchedulePage = 1;
-      const schedulePageSize = 10;
+      const schedulePageSize = 7;
 
       function formatMonthLabel(year, month) {
         return `${monthNames[month - 1]} ${year}`;
@@ -613,7 +613,12 @@
           return;
         }
 
-        listBox.innerHTML = rows.map(item => {
+        listBox.innerHTML = '';
+        const important = rows.filter(item => clash.includes(item.date) || item.caregiverOff);
+        const rest = rows.filter(item => !clash.includes(item.date) && !item.caregiverOff);
+        const shown = important.length ? important : rows.slice(0, 7);
+
+        const renderRow = (item) => {
           const isClash = clash.includes(item.date);
           const badge = isClash
             ? '<span class="badge bg-danger">ไม่มีคนดู</span>'
@@ -643,7 +648,18 @@
             + ` <span class="fw-semibold">${escapeHtml(item.shift || '')}</span>`
             + `<div class="small">${escapeHtml(item.home || '')}</div></div>`
             + `<div>${badge}</div></div>`;
-        }).join('');
+        };
+        listBox.innerHTML = shown.map(renderRow).join('')
+          + (rest.length && important.length
+            ? `<button id="whoHomeToggle" class="btn btn-sm btn-outline-secondary w-100 mt-2">แสดงทั้งหมด ${rows.length} วัน</button><div id="whoHomeRest" class="d-none">${rest.map(renderRow).join('')}</div>`
+            : '');
+        const toggle = document.getElementById('whoHomeToggle');
+        if (toggle) toggle.addEventListener('click', () => {
+          const restBox = document.getElementById('whoHomeRest');
+          if (!restBox) return;
+          const hidden = restBox.classList.toggle('d-none');
+          toggle.textContent = hidden ? `แสดงทั้งหมด ${rows.length} วัน` : 'ซ่อนวันที่ปกติ';
+        });
       }
 
       function renderScheduleTable() {
@@ -663,7 +679,7 @@
                 <td class="text-muted">${item.date}</td>
                 <td>${item.shift}</td>
                 <td><span class="badge ${getBadgeClass(item.category)} badge-category">${item.categoryLabel}</span></td>
-                <td class="text-muted">${item.createdAt}</td>
+                <td class="schedule-created text-muted">${item.createdAt}</td>
               </tr>
             `).join('');
       }
