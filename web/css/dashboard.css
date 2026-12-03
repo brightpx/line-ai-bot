@@ -242,7 +242,7 @@
 .calendar-day.header {
   background: rgba(148, 163, 184, 0.04);
   font-weight: 700;
-  font-size: 1rem;
+  font-size: 1.1rem;
   text-align: center;
   border-color: var(--border);
   color: var(--accent);
@@ -272,13 +272,15 @@
   font-weight: 700;
   margin-bottom: 0.5rem;
   color: var(--text-primary);
-  font-size: 1.35rem;
-  line-height: 1.25;
+  font-size: 2rem;
+  line-height: 1.2;
 }
 
 .calendar-day .badge {
-  font-size: 0.78rem;
+  font-size: 0.9rem;
+  font-weight: 600;
   line-height: 1.5;
+  padding: 0.35rem 0.6rem;
   border-radius: var(--radius-pill);
   white-space: nowrap;
   overflow: hidden;
@@ -527,13 +529,13 @@
   }
 
   .calendar-day .date-number {
-    font-size: 1.05rem;
+    font-size: 1.4rem;
     margin-bottom: 0.25rem;
   }
 
   .calendar-day .badge {
-    font-size: 0.68rem;
-    padding: 0.2rem 0.4rem;
+    font-size: 0.8rem;
+    padding: 0.25rem 0.5rem;
   }
 
   /* ชื่อวันหยุดยาวๆ ล้นช่องบนจอกลาง — ซ่อนแล้วให้แตะดูใน popup แทน */
@@ -557,7 +559,7 @@
   }
 
   .calendar-day .date-number {
-    font-size: 0.95rem;
+    font-size: 1.2rem;
     margin-bottom: 0.1rem;
     text-align: center;
   }
@@ -565,7 +567,7 @@
   /* โชว์รหัสเวรย่อ (8-16/หยุด/ดึก) แทนข้อความยาว */
   .calendar-day .cell-mini {
     display: block;
-    font-size: 0.75rem;
+    font-size: 0.85rem;
     font-weight: 700;
     line-height: 1.3;
     text-align: center;
@@ -643,7 +645,7 @@
   }
 
   .calendar-day .date-number {
-    font-size: 0.72rem;
+    font-size: 0.85rem;
   }
 
   .calendar-day .cell-dots i {

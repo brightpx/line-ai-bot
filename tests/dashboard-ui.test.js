@@ -8,8 +8,8 @@ function has(name, s, inSrc) {
   else { console.log(`FAIL missing: ${name}`); f++; }
 }
 // ปฏิทินตัวใหญ่ขึ้น (desktop)
-has("date-number 1.35rem", "font-size: 1.35rem", css);
-has("calendar badge 0.78rem", "font-size: 0.78rem", css);
+has("date-number 2rem", "font-size: 2rem", css);
+has("calendar badge 0.9rem", "font-size: 0.9rem", css);
 // ลิสต์ใครอยู่บ้านสั้นลง: โชว์เฉพาะวันสำคัญ + ปุ่มขยาย
 has("who-home toggle", "whoHomeToggle", html);
 has("who-home collapsed box", "whoHomeRest", html);
