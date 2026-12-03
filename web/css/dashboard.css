@@ -679,6 +679,19 @@
   background: rgba(239, 68, 68, 0.28);
 }
 
+/* ตัวหนังสือบนพื้นแดงต้องเป็นสีขาวถึงจะชัด */
+.whohome-clash,
+.whohome-clash .text-muted,
+.whohome-clash .small {
+  color: #fff;
+}
+
+.whohome-alert {
+  background: rgba(239, 68, 68, 0.28);
+  border-color: rgba(239, 68, 68, 0.65);
+  color: #fff;
+}
+
 /* ตารางเวรกระชับ: แถวเตี้ยลง + ซ่อนคอลัมน์ "บันทึกเมื่อ" บนมือถือ */
 .table-card table td,
 .table-card table th {

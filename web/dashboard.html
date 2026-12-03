@@ -629,7 +629,7 @@
         const clash = Array.isArray(conflicts) ? conflicts : [];
 
         if (clash.length) {
-          alertBox.innerHTML = `<div class="alert alert-danger mb-3 fw-bold">แม่มีเวรแต่พี่เลี้ยงหยุด ไม่มีคนดูค่ะ: ${clash.map(d => escapeHtml(d)).join(', ')}</div>`;
+          alertBox.innerHTML = `<div class="alert whohome-alert mb-3 fw-bold">แม่มีเวรแต่พี่เลี้ยงหยุด ไม่มีคนดูค่ะ: ${clash.map(d => escapeHtml(d)).join(', ')}</div>`;
         } else {
           alertBox.innerHTML = '';
         }

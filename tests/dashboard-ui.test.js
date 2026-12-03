@@ -19,5 +19,7 @@ has("hide created-at on mobile", "schedule-created", css);
 has("clash vivid red bg", "whohome-clash", css);
 has("routine now highlight", "routine-now", html);
 has("mobile badge wrap", "overflow-wrap: anywhere", css);
+has("alert vivid red bg", "whohome-alert", html);
+has("clash text readable", "whohome-clash .text-muted", css);
 if (f) { console.log(`\nRED: ${f} failed`); process.exit(1); }
 console.log("\nGREEN: dashboard compact UI present");
