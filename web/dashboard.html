@@ -29,6 +29,7 @@
                   <button id="nextMonthBtn" class="btn btn-sm btn-outline-secondary">เดือนถัดไป ›</button>
                   <span id="currentMonthLabel" class="badge bg-secondary">เดือนนี้</span>
                   <a href="/milestone" class="btn btn-sm btn-outline-primary">พัฒนาการของริริญ</a>
+                  <button id="installAppBtn" type="button" class="btn btn-sm btn-outline-success d-none">ติดตั้งเป็นแอพ</button>
                 </div>
               </div>
               <div class="text-center text-md-end">
@@ -1263,6 +1264,39 @@
             }).catch((err) => {
               console.error('ลงทะเบียน service worker ไม่สำเร็จ:', err);
             });
+          });
+        }
+
+        // ===== ปุ่มติดตั้งเป็นแอพ (PWA) =====
+        // Chrome/Android: จับ event beforeinstallprompt แล้วเรียก prompt() ตอนกดปุ่ม
+        // iOS Safari ไม่มี event นี้ → แสดงปุ่มพร้อมวิธีติดตั้งผ่านเมนูแชร์แทนค่ะ
+        const installAppBtn = document.getElementById('installAppBtn');
+        const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        let deferredInstallPrompt = null;
+        const showInstallBtn = () => {
+          if (installAppBtn && !isStandalone) installAppBtn.classList.remove('d-none');
+        };
+        window.addEventListener('beforeinstallprompt', (event) => {
+          event.preventDefault();
+          deferredInstallPrompt = event;
+          showInstallBtn();
+        });
+        window.addEventListener('appinstalled', () => {
+          deferredInstallPrompt = null;
+          if (installAppBtn) installAppBtn.classList.add('d-none');
+        });
+        if (installAppBtn) {
+          const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+          if (isIos && !isStandalone) showInstallBtn();
+          installAppBtn.addEventListener('click', async () => {
+            if (!deferredInstallPrompt) {
+              alert('วิธีติดตั้ง: กดปุ่มแชร์ (Share) แล้วเลือก "เพิ่มไปที่หน้าจอโฮม" (Add to Home Screen) ค่ะ');
+              return;
+            }
+            deferredInstallPrompt.prompt();
+            await deferredInstallPrompt.userChoice;
+            deferredInstallPrompt = null;
+            installAppBtn.classList.add('d-none');
           });
         }
 
