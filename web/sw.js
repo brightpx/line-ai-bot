@@ -1,6 +1,8 @@
 // web/sw.js — service worker: cache เฉพาะ app shell, ไม่ cache /api
 // เหตุผล: เครื่องหลับแล้วตื่น ~6:50 ต้องเห็นเวรล่าสุด ห้ามเสิร์ฟ /api/schedule ค้างข้ามวันค่ะ
-const CACHE_NAME = "shift-shell-v1";
+// สำคัญ: หน้า HTML ใช้ network-first (ได้โค้ดใหม่ทันทีหลัง deploy) แล้ว fallback cache ตอน offline
+// ถ้าใช้ cache-first ผู้ใช้จะเห็นหน้าเก่าตลอดไปจนกว่าจะ bump CACHE_NAME เอง
+const CACHE_NAME = "shift-shell-v2";
 const APP_SHELL = [
   "/",
   "/dashboard.html",
@@ -30,7 +32,23 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(fetch(event.request));
     return;
   }
-  // app shell: cache-first แล้วค่อย network (offline เปิดหน้าเว็บได้ค่ะ)
+  // หน้าเว็บ (navigation): network-first เพื่อให้ได้โค้ดใหม่หลัง deploy ทันที
+  // ถ้าออฟไลน์/เน็ตล่มค่อยเสิร์ฟจาก cache ค่ะ
+  if (event.request.mode === "navigate") {
+    event.respondWith(
+      fetch(event.request)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
+  // ไฟล์อื่น (CSS/JS/รูป): cache-first แล้วค่อย network (offline เปิดหน้าเว็บได้ค่ะ)
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) return cached;
