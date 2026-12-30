@@ -205,33 +205,59 @@
 
 /* ---------- Calendar ---------- */
 
+/* แถบคำอธิบายกะทัดรัดแถวเดียว + ช่องปฏิทินเตี้ยลง จะได้แคปทั้งเดือนในภาพเดียว */
+.calendar-legend {
+  margin-bottom: 0.5rem;
+}
+
 .calendar-legend span {
-  font-size: 0.85rem;
+  font-size: 0.75rem;
 }
 
 .calendar-legend .badge {
   font-weight: 600;
-  padding: 0.5rem 1rem;
+  padding: 0.3rem 0.6rem;
+}
+
+/* ป้ายวันนี้ใช้สีเดียวกับเส้นขอบวันปัจจุบันในช่อง (accent) ไม่ใช่สีเขียวที่ไม่มีในปฏิทิน */
+.calendar-legend .legend-today {
+  background: transparent;
+  color: var(--accent);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* โลโก้สองเวอร์ชัน: มืดใช้กระเบื้องกรมท่า สว่างใช้กระเบื้องพาสเทล */
+.logo-img-light {
+  display: none;
+}
+
+[data-theme="light"] .logo-img-light {
+  display: block;
+}
+
+[data-theme="light"] .logo-img-dark {
+  display: none;
 }
 
 .calendar-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 0.75rem;
+  gap: 0.35rem;
 }
 
 .calendar-day {
-  min-height: 132px;
+  min-height: 72px;
   min-width: 0;
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-md);
-  padding: 0.85rem;
+  padding: 0.45rem 0.4rem;
   background: rgba(148, 163, 184, 0.06);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
+  gap: 0.25rem;
   transition: all 0.2s ease;
   overflow: hidden;
 }
@@ -246,9 +272,11 @@
 }
 
 .calendar-day.header {
+  min-height: 0;
+  padding: 0.35rem 0.1rem;
   background: rgba(148, 163, 184, 0.04);
   font-weight: 700;
-  font-size: 1.1rem;
+  font-size: 0.95rem;
   text-align: center;
   border-color: var(--border);
   color: var(--accent);
@@ -276,31 +304,30 @@
 
 .calendar-day .date-number {
   font-weight: 700;
-  margin-bottom: 0.5rem;
   color: var(--text-primary);
-  font-size: 2rem;
-  line-height: 1.2;
+  font-size: 1.35rem;
+  line-height: 1.15;
 }
 
 .calendar-day .badge {
-  font-size: 0.9rem;
+  font-size: 0.8rem;
   font-weight: 600;
-  line-height: 1.5;
-  padding: 0.35rem 0.6rem;
+  line-height: 1.35;
+  padding: 0.15rem 0.45rem;
   border-radius: var(--radius-pill);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
   max-width: 100%;
   display: block;
+  text-align: center;
 }
 
-/* รหัสเวรย่อในช่อง: ซ่อนบนจอใหญ่ แสดงเฉพาะจอแคบ */
-.calendar-day .cell-mini {
-  display: none;
-}
-
+/* ป้ายเดียวต่อข้อมูลในช่อง (เวร/วันหยุด) — ไม่มีป้ายย่อ จุดสี หรือชื่อยาวซ้ำอีก */
 .calendar-day .cell-badges {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  width: 100%;
   min-width: 0;
   max-width: 100%;
 }
@@ -359,11 +386,6 @@
   .day-modal-card {
     margin-bottom: 0;
   }
-}
-
-/* จุดสีบอกประเภท: ซ่อนบน desktop แสดงเฉพาะบนมือถือ */
-.calendar-day .cell-dots {
-  display: none;
 }
 
 /* ---------- Animations ---------- */
@@ -435,7 +457,7 @@
 }
 
 .chat-header {
-  background: linear-gradient(135deg, var(--accent), var(--accent-muted));
+  background: linear-gradient(135deg, var(--accent-deep), var(--accent-deeper));
   color: #fff;
   padding: 1rem;
 }
@@ -481,7 +503,7 @@
 }
 
 .chat-bubble.user {
-  background: linear-gradient(135deg, var(--accent), var(--accent-muted));
+  background: linear-gradient(135deg, var(--accent-deep), var(--accent-deeper));
   color: #fff;
   align-self: flex-end;
   border-bottom-right-radius: 0.4rem;
@@ -502,7 +524,7 @@
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--accent), var(--accent-muted));
+  background: linear-gradient(135deg, var(--accent-deep), var(--accent-deeper));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.4),
     0 8px 24px rgba(56, 189, 248, 0.4);
@@ -522,109 +544,57 @@
    Responsive
    ============================================================ */
 
-/* Tablet: ลดขนาดลงแต่ยังแสดง badge ได้ */
+/* Tablet: ลดขนาดลงแต่ป้ายสั้นยังอ่านได้ในบรรทัดเดียว */
 @media (max-width: 991.98px) {
   .calendar-grid {
-    gap: 0.4rem;
-  }
-
-  .calendar-day {
-    min-height: 96px;
-    padding: 0.5rem;
-    border-radius: var(--radius-sm);
-  }
-
-  .calendar-day .date-number {
-    font-size: 1.4rem;
-    margin-bottom: 0.25rem;
-  }
-
-  .calendar-day .badge {
-    font-size: 0.8rem;
-    padding: 0.25rem 0.5rem;
-    /* ขึ้นบรรทัดใหม่แทนตัด ... (จอแคบ) */
-    white-space: normal;
-    overflow: visible;
-    text-overflow: clip;
-    overflow-wrap: anywhere;
-  }
-
-  /* ชื่อวันหยุดยาวๆ ล้นช่องบนจอกลาง — ซ่อนแล้วให้แตะดูใน popup แทน */
-  .calendar-day .cell-details {
-    display: none;
-  }
-}
-
-/* มือถือ: แสดงจุดสีแทน badge เพราะช่องแคบเกินกว่าจะอ่านข้อความไทยได้ */
-@media (max-width: 575.98px) {
-  .calendar-grid {
-    gap: 0.25rem;
+    gap: 0.3rem;
   }
 
   .calendar-day {
     min-height: 64px;
-    padding: 0.3rem 0.15rem;
+    padding: 0.4rem 0.3rem;
+    border-radius: var(--radius-sm);
+  }
+
+  .calendar-day .date-number {
+    font-size: 1.15rem;
+  }
+
+  .calendar-day .badge {
+    font-size: 0.75rem;
+    padding: 0.15rem 0.4rem;
+  }
+}
+
+/* มือถือ: ป้ายสั้นป้ายเดียว (8-16/หยุด/ขัตฤกษ์) ทุกช่อง ความสูงแถวเตี้ย แคปทั้งเดือนในภาพเดียวได้ */
+@media (max-width: 575.98px) {
+  .calendar-grid {
+    gap: 0.2rem;
+  }
+
+  .calendar-day {
+    min-height: 54px;
+    padding: 0.3rem 0.2rem;
     border-radius: 0.5rem;
-    justify-content: flex-start;
     align-items: center;
   }
 
   .calendar-day .date-number {
-    font-size: 1.2rem;
-    margin-bottom: 0.1rem;
+    font-size: 1.05rem;
     text-align: center;
   }
 
-  /* โชว์รหัสเวรย่อ (8-16/หยุด/ดึก) แทนข้อความยาว — ขึ้นบรรทัดใหม่ ไม่ตัด ... */
-  .calendar-day .cell-mini {
-    display: block;
-    font-size: 0.85rem;
-    font-weight: 700;
+  .calendar-day .badge {
+    font-size: 0.72rem;
+    padding: 0.12rem 0.3rem;
     line-height: 1.3;
-    text-align: center;
-    white-space: normal;
-    overflow: visible;
-    text-overflow: clip;
-    overflow-wrap: anywhere;
-    max-width: 100%;
-    padding: 0 0.1rem;
-    color: var(--text-primary);
-  }
-
-  /* ซ่อนข้อความและ badge ที่ยาวเกินช่อง */
-  .calendar-day .cell-details,
-  .calendar-day .cell-badges {
-    display: none;
-  }
-
-  /* แสดงจุดสีบอกประเภทแทน */
-  .calendar-day .cell-dots {
-    display: flex;
-    gap: 0.15rem;
-    justify-content: center;
-    flex-wrap: wrap;
-  }
-
-  .calendar-day .cell-dots i {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    display: block;
   }
 
   .calendar-day.header {
-    min-height: 32px;
-    padding: 0.35rem 0.1rem;
-    font-size: 0.7rem;
+    min-height: 24px;
+    padding: 0.25rem 0.1rem;
+    font-size: 0.65rem;
     justify-content: center;
-  }
-
-  /* badge ในช่องปฏิทิน (เช่นป้ายเตือน) ขึ้นบรรทัดใหม่ ไม่ตัด ... */
-  .calendar-day .badge {
-    white-space: normal;
-    overflow: visible;
-    text-overflow: clip;
-    overflow-wrap: anywhere;
   }
 
   .calendar-day.today {
@@ -632,23 +602,28 @@
   }
 
   .calendar-legend .badge {
-    font-size: 0.65rem;
-    padding: 0.3rem 0.55rem;
+    font-size: 0.68rem;
+    padding: 0.25rem 0.5rem;
   }
 
   .container {
     padding-left: 0.75rem;
     padding-right: 0.75rem;
+    padding-top: 0.75rem;
   }
 
   .card-body {
-    padding: 1rem;
+    padding: 0.75rem;
   }
 
-  /* ปุ่มเลื่อนเดือนให้กดง่ายบนมือถือ (touch target ~44px) */
+  /* ปุ่มเลื่อนเดือน + ปุ่มสลับธีมให้กดง่ายบนมือถือ (touch target ~40px) */
   #prevMonthBtn,
   #nextMonthBtn {
     flex: 1 1 auto;
+    min-height: 40px;
+  }
+
+  #themeToggleBtn {
     min-height: 40px;
   }
 }
@@ -665,12 +640,12 @@
   }
 
   .calendar-day .date-number {
-    font-size: 0.85rem;
+    font-size: 0.95rem;
   }
 
-  .calendar-day .cell-dots i {
-    width: 5px;
-    height: 5px;
+  .calendar-day .badge {
+    font-size: 0.68rem;
+    padding: 0.1rem 0.2rem;
   }
 }
 
@@ -704,4 +679,58 @@
   .table-card table td.schedule-created {
     display: none;
   }
+}
+
+/* ---------- ธีมสว่าง: ปรับสีที่ hardcode ไว้สำหรับพื้นมืด ---------- */
+[data-theme="light"] .day-modal-card {
+  background: rgba(255, 255, 255, 0.97);
+}
+
+[data-theme="light"] .day-modal-card .btn-close-white {
+  filter: none;
+}
+
+[data-theme="light"] .routine-time {
+  color: var(--accent);
+  background: rgba(236, 72, 153, 0.12);
+}
+
+[data-theme="light"] .routine-now {
+  background: rgba(236, 72, 153, 0.10);
+  border-color: rgba(244, 114, 182, 0.45);
+}
+
+[data-theme="light"] .routine-notes li {
+  color: var(--text-secondary);
+}
+
+[data-theme="light"] .whohome-clash,
+[data-theme="light"] .whohome-clash .text-muted,
+[data-theme="light"] .whohome-clash .small,
+[data-theme="light"] .whohome-alert {
+  color: #991B1B;
+}
+
+[data-theme="light"] .chat-body,
+[data-theme="light"] .chat-footer {
+  background: rgba(255, 237, 221, 0.6);
+}
+
+/* ตัวหนังสือม่วงเล็กบนพื้นสว่างต้องเข้มขึ้นให้ผ่านคอนทราสต์ */
+[data-theme="light"] .text-purple {
+  color: #9333EA !important;
+}
+
+/* ช่องมีเวรในธีมสว่าง: พื้นพีชอ่อนเข้ากับธีมเด็กแทนฟ้าอ่อน */
+[data-theme="light"] .calendar-day.schedule {
+  background: rgba(253, 224, 171, 0.45);
+}
+
+/* การ์ดธีมสว่างเกือบขาวทึบอยู่แล้ว ปิด blur หลังการ์ดเพื่อลื่นบนเครื่องสเปกต่ำ */
+[data-theme="light"] .card,
+[data-theme="light"] .calendar-day,
+[data-theme="light"] .chat-window,
+[data-theme="light"] .routine-age-badge {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }

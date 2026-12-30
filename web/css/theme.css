@@ -14,6 +14,9 @@
 
   --accent: #38BDF8;
   --accent-muted: #0EA5E9;
+  /* ไล่เฉดเข้มสำหรับพื้นหลังที่มีตัวหนังสือขาว (ปุ่ม/ป้าย/chat) ให้คอนทราสต์ผ่านเกณฑ์ */
+  --accent-deep: #0369A1;
+  --accent-deeper: #075985;
 
   --text-primary: #F1F5F9;
   --text-secondary: #94A3B8;
@@ -36,6 +39,78 @@
 
   color-scheme: dark;
   font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+/* ธีมสว่างโทนเด็กน่ารัก: ครีมชมพู พาสเทล มุมมนกว่าธีมมืด (default ของเว็บ) */
+[data-theme="light"] {
+  --surface-1: #FFF6EC;
+  --surface-2: #FFFFFF;
+  --surface-3: #FFEDDD;
+  --surface-4: #FFE4E6;
+  --surface-5: #FBCFE8;
+  --accent: #BE185D;
+  --accent-muted: #DB2777;
+  --accent-deep: #DB2777;
+  --accent-deeper: #BE185D;
+  --text-primary: #50324A;
+  --text-secondary: #7C5A74;
+  --text-muted: #8C5B7E;
+  --border: rgba(219, 39, 119, 0.14);
+  --glass-bg: rgba(255, 255, 255, 0.78);
+  --glass-bg-strong: rgba(255, 255, 255, 0.92);
+  --glass-border: rgba(244, 114, 182, 0.28);
+  --glass-highlight: rgba(255, 255, 255, 0.8);
+  --radius-sm: 1rem;
+  --radius-md: 1.4rem;
+  --radius-lg: 2rem;
+  color-scheme: light;
+  font-family: "Baloo 2", ui-rounded, "Kanit", "Segoe UI", system-ui, sans-serif;
+}
+
+/* พื้นหลังครีมลายจุดชมพู + แสงฟองสบู่พาสเทล */
+[data-theme="light"] body {
+  background-image: radial-gradient(rgba(244, 114, 182, 0.10) 2px, transparent 2.6px);
+  background-size: 26px 26px;
+}
+
+[data-theme="light"] body::before {
+  opacity: 0.55;
+  background:
+    radial-gradient(700px 520px at 12% -8%, rgba(249, 168, 212, 0.35), transparent 60%),
+    radial-gradient(820px 560px at 88% 12%, rgba(125, 211, 252, 0.28), transparent 62%),
+    radial-gradient(760px 540px at 55% 112%, rgba(253, 224, 171, 0.4), transparent 65%);
+}
+
+[data-theme="light"] body::after {
+  opacity: 0.25;
+}
+
+/* การ์ดเงานุ่มชมพูแทนเงาดำหนา + ขอบไล่สีพาสเทล */
+[data-theme="light"] .card {
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    inset 0 -1px 0 rgba(219, 39, 119, 0.06),
+    0 10px 28px rgba(219, 39, 119, 0.10);
+}
+
+[data-theme="light"] .card::after {
+  background: linear-gradient(135deg, rgba(244, 114, 182, 0.5), rgba(251, 191, 36, 0.35) 40%, rgba(125, 211, 252, 0.35) 70%, rgba(255, 255, 255, 0.06) 100%);
+}
+
+[data-theme="light"] .btn-outline-primary {
+  border-color: rgba(219, 39, 119, 0.5);
+  color: var(--accent);
+  background: rgba(236, 72, 153, 0.08);
+}
+
+[data-theme="light"] .form-control,
+[data-theme="light"] .form-control:focus {
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--text-primary);
+}
+
+[data-theme="light"] input[type="date"].form-control::-webkit-calendar-picker-indicator {
+  filter: none;
 }
 
 body {
@@ -180,7 +255,7 @@ h5 {
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, var(--accent), var(--accent-muted));
+  background: linear-gradient(135deg, var(--accent-deep), var(--accent-deeper));
   border: none;
   color: #fff;
   box-shadow:
@@ -288,7 +363,7 @@ input[type="date"].form-control::-webkit-calendar-picker-indicator {
 }
 
 .badge.bg-primary {
-  background: linear-gradient(135deg, var(--accent), var(--accent-muted)) !important;
+  background: linear-gradient(135deg, var(--accent-deep), var(--accent-deeper)) !important;
   color: #fff !important;
 }
 
@@ -325,7 +400,7 @@ input[type="date"].form-control::-webkit-calendar-picker-indicator {
 /* สีม่วง: ใช้สำหรับวันหยุดพี่เลี้ยง (ไม่มีใน Bootstrap) */
 .bg-purple,
 .badge.bg-purple {
-  background: linear-gradient(135deg, #A855F7, #8B5CF6) !important;
+  background: linear-gradient(135deg, #9333EA, #7C3AED) !important;
   color: #fff !important;
 }
 

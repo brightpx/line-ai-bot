@@ -2,13 +2,19 @@
 // เหตุผล: เครื่องหลับแล้วตื่น ~6:50 ต้องเห็นเวรล่าสุด ห้ามเสิร์ฟ /api/schedule ค้างข้ามวันค่ะ
 // สำคัญ: หน้า HTML ใช้ network-first (ได้โค้ดใหม่ทันทีหลัง deploy) แล้ว fallback cache ตอน offline
 // ถ้าใช้ cache-first ผู้ใช้จะเห็นหน้าเก่าตลอดไปจนกว่าจะ bump CACHE_NAME เอง
-const CACHE_NAME = "shift-shell-v2";
+const CACHE_NAME = "shift-shell-v6";
 const APP_SHELL = [
   "/",
   "/dashboard.html",
   "/css/theme.css",
   "/css/dashboard.css",
-  "/manifest.json"
+  "/manifest.json",
+  "/icons/logo.svg",
+  "/icons/logo-light.svg",
+  "/icons/icon-192.png",
+  "/icons/icon-512.png",
+  "/icons/icon-maskable-512.png",
+  "/icons/apple-touch-icon.png"
 ];
 
 self.addEventListener("install", (event) => {
@@ -48,6 +54,23 @@ self.addEventListener("fetch", (event) => {
     );
     return;
   }
+  // ฟอนต์ Google (Baloo 2): cache-first จะได้เปิด offline แล้วยังใช้ฟอนต์กลมได้ค่ะ
+  if (url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com") {
+    event.respondWith(
+      caches.match(event.request).then((cached) =>
+        cached ||
+        fetch(event.request).then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return res;
+        }).catch(() => cached)
+      )
+    );
+    return;
+  }
+
   // ไฟล์อื่น (CSS/JS/รูป): cache-first แล้วค่อย network (offline เปิดหน้าเว็บได้ค่ะ)
   event.respondWith(
     caches.match(event.request).then((cached) => {
