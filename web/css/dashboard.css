@@ -749,3 +749,36 @@
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+
+/* ---------- กรองปฏิทิน: กดป้ายคำอธิบายเพื่อปิด/เปิดแต่ละประเภท ---------- */
+.calendar-legend button.badge {
+  border: 0;
+  cursor: pointer;
+  font-size: 0.75rem;
+  font-family: inherit;
+  transition: opacity 0.15s ease, filter 0.15s ease;
+}
+
+.calendar-legend .legend-filter.is-off {
+  opacity: 0.4;
+  filter: grayscale(1);
+}
+
+.calendar-grid.hide-shift .pill-shift,
+.calendar-grid.hide-off .pill-off,
+.calendar-grid.hide-holiday .pill-holiday,
+.calendar-grid.hide-caregiver .pill-caregiver {
+  display: none;
+}
+
+.calendar-grid.hide-today .calendar-day.today {
+  box-shadow: none;
+}
+
+.calendar-grid.hide-shift .calendar-day.schedule:not(.off):not(.holiday):not(.caregiver),
+.calendar-grid.hide-off .calendar-day.off:not(.holiday):not(.caregiver),
+.calendar-grid.hide-holiday .calendar-day.holiday:not(.schedule):not(.off):not(.caregiver),
+.calendar-grid.hide-caregiver .calendar-day.caregiver:not(.schedule):not(.off):not(.holiday) {
+  background: rgba(148, 163, 184, 0.06);
+  border-color: var(--glass-border);
+}

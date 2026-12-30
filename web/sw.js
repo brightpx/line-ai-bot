@@ -2,7 +2,7 @@
 // เหตุผล: เครื่องหลับแล้วตื่น ~6:50 ต้องเห็นเวรล่าสุด ห้ามเสิร์ฟ /api/schedule ค้างข้ามวันค่ะ
 // สำคัญ: หน้า HTML ใช้ network-first (ได้โค้ดใหม่ทันทีหลัง deploy) แล้ว fallback cache ตอน offline
 // ถ้าใช้ cache-first ผู้ใช้จะเห็นหน้าเก่าตลอดไปจนกว่าจะ bump CACHE_NAME เอง
-const CACHE_NAME = "shift-shell-v8";
+const CACHE_NAME = "shift-shell-v9";
 const APP_SHELL = [
   "/",
   "/dashboard.html",

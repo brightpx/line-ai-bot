@@ -87,12 +87,12 @@
                   <p class="text-muted mb-0">ดูเวรและวันหยุดในรูปแบบปฏิทิน</p>
                 </div>
               </div>
-              <div class="calendar-legend d-flex flex-wrap gap-2 mb-3">
-                <span class="badge bg-primary">เวร</span>
-                <span class="badge bg-success">หยุด</span>
-                <span class="badge bg-danger">ขัตฤกษ์</span>
-                <span class="badge bg-purple">พี่เลี้ยง</span>
-                <span class="badge legend-today">วันนี้</span>
+              <div class="calendar-legend d-flex flex-wrap gap-2 mb-3" title="กดป้ายเพื่อเปิด/ปิดกรองแต่ละประเภทในปฏิทิน">
+                <button type="button" class="badge bg-primary legend-filter" data-filter="shift" aria-pressed="true">เวร</button>
+                <button type="button" class="badge bg-success legend-filter" data-filter="off" aria-pressed="true">หยุด</button>
+                <button type="button" class="badge bg-danger legend-filter" data-filter="holiday" aria-pressed="true">ขัตฤกษ์</button>
+                <button type="button" class="badge bg-purple legend-filter" data-filter="caregiver" aria-pressed="true">พี่เลี้ยง</button>
+                <button type="button" class="badge legend-today legend-filter" data-filter="today" aria-pressed="true">วันนี้</button>
               </div>
               <div id="calendarGrid" class="calendar-grid"></div>
             </div>
@@ -604,16 +604,16 @@
           const tooltip = [];
 
           if (holiday) {
-            badges.push(`<span class="badge bg-danger">ขัตฤกษ์</span>`);
+            badges.push(`<span class="badge bg-danger pill-holiday">ขัตฤกษ์</span>`);
             tooltip.push(`${holiday.typeLabel}: ${holiday.name}`);
           }
           if (caregiverHoliday) {
-            badges.push(`<span class="badge bg-purple">พี่เลี้ยง</span>`);
+            badges.push(`<span class="badge bg-purple pill-caregiver">พี่เลี้ยง</span>`);
             tooltip.push(`${caregiverHoliday.typeLabel}: ${caregiverHoliday.description}`);
           }
           if (schedule) {
             // เวรหยุดใช้สีเขียวแยกจากเวรทำงาน (ชมพู/ฟ้า) ให้เห็นชัดในภาพรวม
-            badges.push(`<span class="badge ${schedule.category === 'off' ? 'bg-success' : 'bg-primary'}">${escapeHtml(shortShiftLabel(schedule))}</span>`);
+            badges.push(`<span class="badge ${schedule.category === 'off' ? 'bg-success pill-off' : 'bg-primary pill-shift'}">${escapeHtml(shortShiftLabel(schedule))}</span>`);
             tooltip.push(`เวร: ${schedule.shift} (${schedule.categoryLabel})`);
           }
 
@@ -1344,6 +1344,18 @@
             applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
           });
         }
+
+        // ===== ป้ายคำอธิบายปฏิทินกดเปิด/ปิดกรองแต่ละประเภทได้ =====
+        const calendarGridEl = document.getElementById('calendarGrid');
+        document.querySelectorAll('.legend-filter').forEach(chip => {
+          chip.addEventListener('click', () => {
+            const key = chip.dataset.filter;
+            if (!key || !calendarGridEl) return;
+            const turnedOff = chip.classList.toggle('is-off');
+            chip.setAttribute('aria-pressed', String(!turnedOff));
+            calendarGridEl.classList.toggle('hide-' + key, turnedOff);
+          });
+        });
 
         loadChatHistory();
 
