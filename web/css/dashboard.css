@@ -767,8 +767,14 @@
 .calendar-grid.hide-shift .pill-shift,
 .calendar-grid.hide-off .pill-off,
 .calendar-grid.hide-holiday .pill-holiday,
-.calendar-grid.hide-caregiver .pill-caregiver {
+.calendar-grid.hide-caregiver .pill-caregiver,
+.calendar-grid.hide-clash .pill-clash {
   display: none;
+}
+
+/* ปิดกรองไม่มีคนดู: เอาขอบแดงออกด้วย (border-danger เป็น !important ของ Bootstrap) */
+.calendar-grid.hide-clash .calendar-day.clash {
+  border-color: var(--glass-border) !important;
 }
 
 .calendar-grid.hide-today .calendar-day.today {

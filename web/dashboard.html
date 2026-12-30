@@ -92,6 +92,7 @@
                 <button type="button" class="badge bg-success legend-filter" data-filter="off" aria-pressed="true">หยุด</button>
                 <button type="button" class="badge bg-danger legend-filter" data-filter="holiday" aria-pressed="true">ขัตฤกษ์</button>
                 <button type="button" class="badge bg-purple legend-filter" data-filter="caregiver" aria-pressed="true">พี่เลี้ยง</button>
+                <button type="button" class="badge bg-danger legend-filter" data-filter="clash" aria-pressed="true">ไม่มีคนดู</button>
                 <button type="button" class="badge legend-today legend-filter" data-filter="today" aria-pressed="true">วันนี้</button>
               </div>
               <div id="calendarGrid" class="calendar-grid"></div>
@@ -678,9 +679,9 @@
           }
           const cell = document.querySelector(`.calendar-day[data-date="${item.date}"]`);
           if (cell && isClash && !cell.querySelector('.clash-flag')) {
-            cell.classList.add('border', 'border-danger');
+            cell.classList.add('border', 'border-danger', 'clash');
             const flag = document.createElement('span');
-            flag.className = 'badge bg-danger clash-flag';
+            flag.className = 'badge bg-danger clash-flag pill-clash';
             flag.textContent = 'ไม่มีคนดู';
             const holder = cell.querySelector('.cell-badges');
             if (holder) holder.appendChild(flag);
