@@ -8,7 +8,7 @@ function has(name, s, src) {
   else { console.log(`FAIL missing: ${name}`); f++; }
 }
 // ต้องเปลี่ยน cache version เมื่อ shell เปลี่ยน ไม่งั้นผู้ใช้เห็นหน้าเก่าตลอด
-has("cache bumped to v7", "shift-shell-v7", sw);
+has("cache bumped to v8", "shift-shell-v8", sw);
 // หน้า HTML ต้อง network-first (ได้ของใหม่เสมอ) แล้ว fallback cache ตอน offline
 has("navigation network-first", 'request.mode === "navigate"', sw);
 has("offline fallback", "caches.match(event.request)", sw);

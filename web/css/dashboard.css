@@ -150,6 +150,11 @@
   border: 1px solid rgba(56, 189, 248, 0.45);
 }
 
+/* ปุ่มสร้างใหม่ห้ามหักบรรทัดในจอแคบ */
+#routineRefreshBtn {
+  white-space: nowrap;
+}
+
 .routine-time {
   flex: 0 0 auto;
   min-width: 108px;

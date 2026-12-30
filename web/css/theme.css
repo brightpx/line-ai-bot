@@ -277,7 +277,7 @@ h5 {
 }
 
 .btn-outline-primary:hover {
-  background: var(--accent);
+  background: linear-gradient(135deg, var(--accent-deep), var(--accent-deeper));
   color: #fff;
 }
 
@@ -289,9 +289,12 @@ h5 {
   backdrop-filter: blur(12px);
 }
 
-.btn-outline-secondary:hover {
-  background: rgba(148, 163, 184, 0.16);
+/* hover/active ต้องกำหนดสีตัวด้วย ไม่งั้น Bootstrap บังคับตัวขาวบนพื้นจางของธีม (มือถือแตะแล้ว hover ค้าง อ่านไม่ออก) */
+.btn-outline-secondary:hover,
+.btn-outline-secondary:active {
+  background: rgba(148, 163, 184, 0.22);
   border-color: var(--text-secondary);
+  color: var(--text-primary);
 }
 
 .btn-danger {
