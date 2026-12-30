@@ -1322,9 +1322,12 @@
           if (themeToggleBtn) themeToggleBtn.textContent = theme === 'light' ? '🌙 โหมดมืด' : '☀️ โหมดสว่าง';
           if (themeColorMeta) themeColorMeta.setAttribute('content', theme === 'light' ? '#FFF6EC' : '#0f172a');
           if (appleStatusMeta) appleStatusMeta.setAttribute('content', theme === 'light' ? 'default' : 'black-translucent');
-          if (window.shiftChart) {
-            window.shiftChart.options.plugins.legend.labels.color = theme === 'light' ? '#50324A' : '#F1F5F9';
-            window.shiftChart.update();
+          // window.shiftChart ก่อนสร้างกราฟคือตัว <canvas id="shiftChart"> ไม่ใช่ Chart instance
+          // ต้องเช็ค .data ก่อน ไม่งั้นอ่าน .options.plugins แล้ว throw หยุดการโหลดข้อมูลทั้งหน้า
+          const chart = window.shiftChart;
+          if (chart && chart.data && typeof chart.update === 'function') {
+            chart.options.plugins.legend.labels.color = theme === 'light' ? '#50324A' : '#F1F5F9';
+            chart.update();
           }
         }
         applyTheme(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
