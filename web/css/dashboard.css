@@ -302,6 +302,12 @@
   border-color: rgba(56, 189, 248, 0.4);
 }
 
+/* วันหยุดพักผ่อน: พื้นเขียวอ่อนแยกจากวันมีเวร */
+.calendar-day.off {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.45);
+}
+
 .calendar-day .date-number {
   font-weight: 700;
   color: var(--text-primary);
@@ -724,6 +730,10 @@
 /* ช่องมีเวรในธีมสว่าง: พื้นพีชอ่อนเข้ากับธีมเด็กแทนฟ้าอ่อน */
 [data-theme="light"] .calendar-day.schedule {
   background: rgba(253, 224, 171, 0.45);
+}
+
+[data-theme="light"] .calendar-day.off {
+  background: rgba(110, 231, 183, 0.35);
 }
 
 /* การ์ดธีมสว่างเกือบขาวทึบอยู่แล้ว ปิด blur หลังการ์ดเพื่อลื่นบนเครื่องสเปกต่ำ */

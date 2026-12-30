@@ -89,6 +89,7 @@
               </div>
               <div class="calendar-legend d-flex flex-wrap gap-2 mb-3">
                 <span class="badge bg-primary">เวร</span>
+                <span class="badge bg-success">หยุด</span>
                 <span class="badge bg-danger">ขัตฤกษ์</span>
                 <span class="badge bg-info text-dark">ธนาคาร</span>
                 <span class="badge bg-purple">พี่เลี้ยง</span>
@@ -533,7 +534,7 @@
 
         const rows = [];
         if (info.schedule) {
-          rows.push(`<div class="day-modal-row"><span class="badge bg-primary">เวร</span><span>${escapeHtml(info.schedule.shift)} (${escapeHtml(info.schedule.categoryLabel)})</span></div>`);
+          rows.push(`<div class="day-modal-row"><span class="badge ${info.schedule.category === 'off' ? 'bg-success' : 'bg-primary'}">เวร</span><span>${escapeHtml(info.schedule.shift)} (${escapeHtml(info.schedule.categoryLabel)})</span></div>`);
         }
         if (info.holiday) {
           rows.push(`<div class="day-modal-row"><span class="badge bg-danger">${escapeHtml(info.holiday.typeLabel)}</span><span>${escapeHtml(info.holiday.name)}</span></div>`);
@@ -596,6 +597,7 @@
           if (holiday) classes.push('holiday');
           if (caregiverHoliday) classes.push('caregiver');
           if (schedule) classes.push('schedule');
+          if (schedule && schedule.category === 'off') classes.push('off');
           cell.className = classes.join(' ');
 
           // ช่องละข้อมูลอย่างเดียว ไม่ซ้ำ: ป้ายสั้นป้ายเดียวต่อประเภท (ชื่อเต็ม/เวลาดูใน popup + tooltip)
@@ -611,7 +613,8 @@
             tooltip.push(`${caregiverHoliday.typeLabel}: ${caregiverHoliday.description}`);
           }
           if (schedule) {
-            badges.push(`<span class="badge bg-primary">${escapeHtml(shortShiftLabel(schedule))}</span>`);
+            // เวรหยุดใช้สีเขียวแยกจากเวรทำงาน (ชมพู/ฟ้า) ให้เห็นชัดในภาพรวม
+            badges.push(`<span class="badge ${schedule.category === 'off' ? 'bg-success' : 'bg-primary'}">${escapeHtml(shortShiftLabel(schedule))}</span>`);
             tooltip.push(`เวร: ${schedule.shift} (${schedule.categoryLabel})`);
           }
 
