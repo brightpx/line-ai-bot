@@ -407,6 +407,13 @@ input[type="date"].form-control::-webkit-calendar-picker-indicator {
   color: #fff !important;
 }
 
+/* สีส้ม: ป้ายเตือนไม่มีคนดู แยกจากสีแดงของวันหยุดนักขัตฤกษ์ให้ไม่สับสน */
+.bg-clash,
+.badge.bg-clash {
+  background: linear-gradient(135deg, #EA580C, #C2410C) !important;
+  color: #fff !important;
+}
+
 .text-purple {
   color: #A855F7 !important;
 }

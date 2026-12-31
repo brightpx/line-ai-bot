@@ -313,6 +313,11 @@
   border-color: rgba(16, 185, 129, 0.45);
 }
 
+/* ขอบช่องไม่มีคนดูเป็นส้มให้ตรงป้าย (แทนขอบแดง border-danger) */
+.calendar-day.clash {
+  border-color: #EA580C !important;
+}
+
 .calendar-day .date-number {
   font-weight: 700;
   color: var(--text-primary);
