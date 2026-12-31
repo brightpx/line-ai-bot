@@ -407,9 +407,9 @@ input[type="date"].form-control::-webkit-calendar-picker-indicator {
   color: #fff !important;
 }
 
-/* สีส้ม: ป้ายเตือนไม่มีคนดู แยกจากสีแดงของวันหยุดนักขัตฤกษ์ให้ไม่สับสน */
-.bg-clash,
-.badge.bg-clash {
+/* สีส้มเข้ม: ป้ายวันหยุดนักขัตฤกษ์ แยกจากสีแดงของป้ายไม่มีคนดูให้ไม่สับสน */
+.bg-holiday,
+.badge.bg-holiday {
   background: linear-gradient(135deg, #EA580C, #C2410C) !important;
   color: #fff !important;
 }

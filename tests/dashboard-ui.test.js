@@ -24,7 +24,7 @@ has("calendar month label", "calendarMonthLabel", html);
 has("off shift green badge", "schedule.category === 'off'", html);
 has("calendar legend filters", "legend-filter", html);
 has("clash legend filter", "pill-clash", html);
-has("clash badge orange distinct from holiday red", "bg-clash", html);
+has("holiday badge dark orange distinct from clash red", "bg-holiday", html);
 has("clash text readable", "whohome-clash .text-muted", css);
 if (f) { console.log(`\nRED: ${f} failed`); process.exit(1); }
 console.log("\nGREEN: dashboard compact UI present");
